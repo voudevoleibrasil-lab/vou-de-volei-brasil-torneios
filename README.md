@@ -2,7 +2,7 @@
 
 App (PWA para celular + site responsivo) para organizar torneios de futebol, futsal, vôlei de quadra, vôlei de areia, futevôlei, beach tennis, tênis, basquete e carimba: inscrições (também pelo app, opção escondida que a administração liga, com Pix da plataforma e repasse ao organizador), sorteio automático de grupos e chaves, jogos, classificação, chaveamento, estatísticas por atleta, craque da partida, destaques, fotos e vídeos, árbitros, mural de eventos, ranking de equipes e cobrança por evento.
 
-O conceito completo e a proposta de preços estão em `docs/CONCEITO.md`. O mapa do código está em `docs/ARQUITETURA.md`, e o passo a passo para publicar na Google Play e na App Store está em `docs/PUBLICAR-NAS-LOJAS.md`.
+O conceito completo e a proposta de preços estão em `docs/CONCEITO.md`. O mapa do código está em `docs/ARQUITETURA.md`, e o passo a passo para publicar na Google Play e na App Store está em `docs/PUBLICAR-NAS-LOJAS.md`. O guia ilustrado, editável no Word, para deixar tudo pronto do zero está em `docs/GUIA-ILUSTRADO-PASSO-A-PASSO.docx`.
 
 © Antero Consultoria e Registro de Marcas. Todos os direitos reservados. O aviso de direitos aparece no rodapé de todas as telas do app (`index.html`); mantenha-o ao fazer alterações.
 
