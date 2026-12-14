@@ -236,7 +236,18 @@ const Store = (() => {
   async function publicList() {
     if (!isRemote()) return list().filter((t) => t.public).map(localPublic);
     const res = await Api.get('publicList');
+    if (Array.isArray(res.mural)) state.mural = res.mural;
     return res.tournaments || [];
+  }
+
+  // Mural da plataforma: fotos e vídeos que a administração publica (vêm junto com a lista pública).
+  const MURAL_LIMIT = 100;
+  const platformMural = () => (state.mural || []).slice();
+
+  async function adminSetMural(items) {
+    const res = await Api.post('adminSetMural', { token: state.session.token, items: items.slice(-MURAL_LIMIT) });
+    state.mural = res.mural || [];
+    return state.mural;
   }
 
   async function publicGet(id) {
@@ -348,6 +359,7 @@ const Store = (() => {
 
   return {
     isRemote, isLogged, isAdmin, can, deleteAccount, adminListTeam, adminSetTeamMember, session, list, get, save, remove, athletes, athlete, saveAthlete, athleteByName,
+    MURAL_LIMIT, platformMural, adminSetMural,
     pricing, savePricing, boot, refreshMine, login, register, setDocument, checkDocument, logout, publicList, publicGet, allForRanking, premium,
     publicRegister, registrations, setRegistration, registrationReceipt, confirmPayment, adminSettlements, adminPayout,
     exportJson, importJson, onSync: (fn) => listeners.push(fn), syncStatus: () => syncStatus

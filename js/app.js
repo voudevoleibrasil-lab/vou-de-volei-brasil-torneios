@@ -120,6 +120,10 @@
     clearFile: (arg) => TournamentViews.clearFile(arg),
     openFile: (arg) => TournamentViews.openFile(arg),
     addVideo: () => MediaViews.videoModal(),
+    addPlatformVideo: () => MediaViews.platformVideoModal(),
+    removePlatformMedia: (arg) => MediaViews.removePlatformMedia(arg),
+    viewPlatformMedia: (arg) => MediaViews.viewPlatformMedia(arg),
+    downloadPlatformMedia: (arg) => MediaViews.downloadPlatformMedia(arg),
     viewMedia: (arg) => MediaViews.viewMedia(arg),
     downloadMedia: (arg) => MediaViews.downloadMedia(arg),
     removeMedia: (arg) => MediaViews.removeMedia(arg),
@@ -153,7 +157,7 @@
     profit: (f) => SiteViews.profit(f),
     rankingFilter: (f) => {
       const d = UI.formData(f);
-      location.hash = '#/ranking?esporte=' + encodeURIComponent(d.esporte) + (d.categoria ? '&categoria=' + encodeURIComponent(d.categoria) : '');
+      location.hash = '#/ranking?esporte=' + encodeURIComponent(d.esporte) + (d.naipe ? '&naipe=' + encodeURIComponent(d.naipe) : '') + (d.idade ? '&idade=' + encodeURIComponent(d.idade) : '');
     },
     login: async (f) => {
       const d = UI.formData(f);
@@ -191,6 +195,8 @@
     },
     tournament: (f) => TournamentViews.submitForm(f),
     video: (f) => MediaViews.saveVideo(f),
+    platformVideo: (f) => MediaViews.savePlatformVideo(f),
+    athleteData: (f) => SiteViews.saveAthleteData(f),
     referee: (f) => MediaViews.saveReferee(f),
     team: (f) => TournamentViews.saveTeam(f),
     bulkTeams: (f) => TournamentViews.saveBulkTeams(f),
@@ -215,6 +221,7 @@
     regToggle: (el) => TournamentViews.regToggle(el),
     pickFile: (el) => TournamentViews.pickFile(el),
     addPhotos: (el) => MediaViews.addPhotos(el),
+    addPlatformPhotos: (el) => MediaViews.addPlatformPhotos(el),
     togglePublic: (el) => TournamentViews.togglePublic(el),
     importBackup: (el) => {
       const file = el.files && el.files[0];
