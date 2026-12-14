@@ -290,7 +290,45 @@
     mata: { id: 'mata', name: 'Mata-mata', description: 'Chave eliminatória direta. Quem perde sai. Byes automáticos quando o número não fecha.' }
   };
 
-  const CATEGORIES = ['Livre', 'Masculino', 'Feminino', 'Misto', 'Sub-11', 'Sub-13', 'Sub-15', 'Sub-17', 'Sub-20', 'Master 35+', 'Master 40+', 'Master 45+', 'Master 50+'];
+  // Categorias: naipe + faixa de idade, iguais para todos os esportes.
+  const GENDERS = ['Masculino', 'Feminino', 'Misto'];
+  const AGE_GROUPS = ['Sub-10', 'Sub-13', 'Sub-15', 'Sub-17', 'Sub-19', 'Sub-21', 'Adulto', 'Master 40+', 'Master 45+', 'Master 50+', 'Master 55+'];
+  const LEGACY_AGE = { 'Sub-11': 'Sub-10', 'Sub-20': 'Sub-21', 'Master 35+': 'Master 40+' };
+  const CATEGORIES = GENDERS.concat(AGE_GROUPS);
+
+  function categoryLabel(gender, ageGroup) {
+    return [gender, ageGroup].filter(Boolean).join(' · ') || 'Livre';
+  }
+
+  // Lê naipe e idade de um torneio (também dos torneios antigos, que tinham só o texto da categoria).
+  function categoryOf(t) {
+    const out = { gender: (t && t.gender) || '', ageGroup: (t && t.ageGroup) || '' };
+    if (out.gender || out.ageGroup) return out;
+    String((t && t.category) || '').split(/\s*·\s*/).forEach((part) => {
+      if (GENDERS.indexOf(part) >= 0) out.gender = part;
+      else if (AGE_GROUPS.indexOf(part) >= 0) out.ageGroup = part;
+      else if (LEGACY_AGE[part]) out.ageGroup = LEGACY_AGE[part];
+    });
+    return out;
+  }
+
+  // Idade que o atleta completa no ano de referência (é a regra comum das federações).
+  function ageInYear(birthDate, year) {
+    const m = String(birthDate || '').match(/^(\d{4})-\d{2}-\d{2}$/);
+    return m ? Number(year) - Number(m[1]) : null;
+  }
+
+  // Sub-15: até 14 anos no ano. Master 40+: 40 anos ou mais no ano. Adulto: sem limite.
+  // Devolve null quando não dá para conferir (sem data de nascimento ou sem faixa de idade).
+  function fitsAgeGroup(birthDate, ageGroup, year) {
+    const age = ageInYear(birthDate, year);
+    if (age === null || !ageGroup) return null;
+    const sub = ageGroup.match(/^Sub-(\d+)$/);
+    if (sub) return age < Number(sub[1]);
+    const master = ageGroup.match(/^Master (\d+)\+$/);
+    if (master) return age >= Number(master[1]);
+    return true;
+  }
 
   // Prêmios que todo esporte tem, além dos prêmios por estatística.
   const COMMON_AWARDS = [
@@ -339,7 +377,7 @@
     return list;
   }
 
-  const api = { SPORTS, FORMATS, CATEGORIES, COMMON_AWARDS, getSport, formationOf, forTournament, mvpLabel, displayStats };
+  const api = { SPORTS, FORMATS, CATEGORIES, GENDERS, AGE_GROUPS, categoryLabel, categoryOf, ageInYear, fitsAgeGroup, COMMON_AWARDS, getSport, formationOf, forTournament, mvpLabel, displayStats };
   root.SportsRules = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
