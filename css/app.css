@@ -98,3 +98,7 @@ body { background: #fbfdfc; }
 .reveal { opacity: 0; animation: reveal .5s ease forwards; }
 @keyframes reveal { from { opacity: 0; transform: scale(.94) translateY(6px); } to { opacity: 1; transform: none; } }
 .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Textos corridos justificados (títulos, botões, tabelas e linhas centralizadas ficam como estão). */
+#view :where(p:not(.text-center, .text-right), li, label span.block) { text-align: justify; -webkit-hyphens: auto; hyphens: auto; }
+#view .text-center p, #view .text-center li, #view td p, #view th p, #view button p { text-align: inherit; }
