@@ -240,8 +240,10 @@ const SiteViews = (() => {
       view.innerHTML = page('Entrar', '', UI.empty('Modo local ativo', 'Neste modo os torneios ficam guardados neste aparelho e não é preciso login. Para ter contas de organizadores e links públicos, ligue o servidor (veja o README).', '<a href="#/painel" class="btn-primary">Ir para o painel</a>'));
       return;
     }
-    if (Store.isLogged()) { location.hash = '#/painel'; return; }
+    const fromAdm = sessionStorage.getItem('vdvb-adm-login') === '1';
+    if (Store.isLogged()) { sessionStorage.removeItem('vdvb-adm-login'); location.hash = fromAdm ? '#/admin' : '#/painel'; return; }
     view.innerHTML = `<section class="max-w-md mx-auto px-4 py-10">
+      ${fromAdm ? '<p class="mb-4 rounded-2xl border border-brand-200 bg-brand-50 px-5 py-4 text-sm text-navy-800"><b>Área ADM.</b> Entre com o e-mail de administração cadastrado. Se ainda não criou a conta, use a aba Criar conta com esse mesmo e-mail.</p>' : ''}
       <div class="card p-6 sm:p-8">
         <div class="flex rounded-xl bg-slate-100 p-1 text-sm font-bold">
           <button class="tab-pill flex-1 active" data-action="authTab" data-arg="login">Entrar</button>
@@ -470,10 +472,12 @@ const SiteViews = (() => {
   // ------------------------------------------------------------------ administração da plataforma
 
   async function admin(view) {
-    if (!Store.isLogged()) { location.hash = '#/entrar'; return; }
+    if (!Store.isRemote()) {
+      view.innerHTML = page('ADM', '', `${localModeBanner()}${UI.empty('Administração indisponível no modo local', 'Sem o servidor ligado não há contas, nem a área ADM.')}`); return;
+    }
+    if (!Store.isLogged()) { sessionStorage.setItem('vdvb-adm-login', '1'); location.hash = '#/entrar'; return; }
     if (!Store.isAdmin()) {
-      const msg = Store.isRemote() ? 'Esta área é só da equipe da administração da plataforma.' : 'No modo local (sem servidor) não há administração. Ligue o servidor e entre com uma conta da administração.';
-      view.innerHTML = page('Administração', '', UI.empty('Acesso restrito', msg)); return;
+      view.innerHTML = page('ADM', '', UI.empty('Esta conta não tem acesso à área ADM', 'A área ADM é só do administrador principal e da equipe que ele cadastrar. Se você é o administrador, saia e entre com o e-mail de administração cadastrado.', '<button class="btn-outline" data-action="logout">Sair</button>')); return;
     }
     const p = Store.pricing();
     const can = Store.can;
