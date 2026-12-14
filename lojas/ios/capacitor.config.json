@@ -1,0 +1,9 @@
+{
+  "appId": "br.com.voudevoleibrasil.torneios",
+  "appName": "Torneios VVB",
+  "webDir": "www",
+  "backgroundColor": "#FBFDFC",
+  "ios": {
+    "contentInset": "always"
+  }
+}

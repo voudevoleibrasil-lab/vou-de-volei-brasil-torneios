@@ -1,0 +1,26 @@
+{
+  "packageId": "br.com.voudevoleibrasil.torneios",
+  "host": "SEU-DOMINIO.com.br",
+  "name": "Vou de Vôlei Brasil – Torneios",
+  "launcherName": "Torneios VVB",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#063b74",
+  "navigationColor": "#063b74",
+  "backgroundColor": "#FBFDFC",
+  "enableNotifications": false,
+  "startUrl": "/",
+  "iconUrl": "https://SEU-DOMINIO.com.br/assets/icons/icon-512.png",
+  "maskableIconUrl": "https://SEU-DOMINIO.com.br/assets/icons/icon-maskable-512.png",
+  "webManifestUrl": "https://SEU-DOMINIO.com.br/manifest.webmanifest",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./chave-assinatura-torneios.keystore",
+    "alias": "torneios"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "fallbackType": "customtabs",
+  "enableSiteSettingsShortcut": false,
+  "generatorApp": "bubblewrap-cli"
+}

@@ -1,0 +1,99 @@
+/*
+ * Direitos: © Antero Consultoria e Registro de Marcas. Todos os direitos reservados.
+ *
+ * Estilo inspirado no site Vou de Vôlei Brasil: fundo claro com brilho verde e amarelo, azul-marinho, cartões brancos arredondados.
+ */
+:root { --navy: #063b74; --green: #16954a; --sun: #facc15; }
+html { -webkit-tap-highlight-color: transparent; }
+body { background: #fbfdfc; }
+
+.hero-bg {
+  background:
+    radial-gradient(60rem 30rem at -10% -10%, rgba(31, 174, 88, .14), transparent 60%),
+    radial-gradient(40rem 26rem at 105% 0%, rgba(250, 204, 21, .22), transparent 60%),
+    radial-gradient(40rem 30rem at 80% 110%, rgba(63, 116, 181, .10), transparent 60%),
+    #fbfdfc;
+}
+.hero-frame { position: relative; aspect-ratio: 1 / 1; max-width: 34rem; margin-left: auto; padding: .55rem; border-radius: 2rem; background: #fff; box-shadow: 0 30px 60px -30px rgba(6, 59, 116, .45); }
+@media (min-width: 640px) { .hero-frame { aspect-ratio: 5 / 4; } }
+
+.eyebrow { font-size: 11px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: var(--green); }
+.eyebrow-pill { display: inline-flex; align-items: center; gap: .5rem; padding: .45rem .9rem; border-radius: 999px; background: #fff; border: 1px solid #d1fadf; box-shadow: 0 4px 14px -8px rgba(6, 59, 116, .25); font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--green); }
+.section-title { margin-top: .5rem; font-family: Outfit, system-ui, sans-serif; font-weight: 800; font-size: clamp(1.6rem, 3vw, 2.1rem); line-height: 1.1; letter-spacing: -.02em; color: var(--navy); }
+
+.card { background: #fff; border: 1px solid #e8eef3; border-radius: 1.4rem; box-shadow: 0 1px 2px rgba(6, 59, 116, .04), 0 8px 24px -12px rgba(6, 59, 116, .18); }
+.card-hover { transition: transform .15s ease, box-shadow .15s ease; }
+.card-hover:hover { transform: translateY(-2px); box-shadow: 0 18px 40px -18px rgba(6, 59, 116, .35); }
+
+.btn-primary, .btn-outline, .btn-ghost, .btn-xs { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; font-weight: 700; border-radius: .9rem; transition: all .15s ease; white-space: nowrap; }
+.btn-primary { background: var(--navy); color: #fff; padding: .65rem 1.15rem; box-shadow: 0 12px 24px -14px rgba(6, 59, 116, .9); }
+.btn-primary:hover { background: #042b56; }
+.btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+.btn-outline { background: #fff; color: var(--navy); padding: .6rem 1.1rem; border: 1px solid #d6e0ea; }
+.btn-outline:hover { border-color: var(--navy); }
+.btn-ghost { color: #465263; padding: .6rem 1rem; }
+.btn-ghost:hover { background: #f1f5f9; }
+.btn-xs { font-size: 12px; padding: .35rem .7rem; border-radius: .6rem; background: #eef4fb; color: var(--navy); }
+.btn-xs:hover { background: #d7e5f5; }
+.btn-lg { padding: 1rem 1.3rem; border-radius: 1.1rem; font-size: 1rem; white-space: normal; text-align: left; }
+.btn-sm { padding: .45rem .85rem; font-size: 13px; }
+
+.nav-link { padding: .5rem .8rem; border-radius: .7rem; color: var(--navy); }
+.nav-link:hover, .nav-link.active { background: #eef4fb; }
+.bottom-link { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: .5rem 0 .55rem; }
+.bottom-link.active { color: var(--navy); }
+
+.check::before { content: '✓'; color: var(--green); font-weight: 800; margin-right: .45rem; }
+.chip { display: inline-flex; align-items: center; gap: .3rem; font-size: 12px; font-weight: 700; padding: .25rem .65rem; border-radius: 999px; background: #eef4fb; color: var(--navy); }
+
+.sport-card { display: flex; flex-direction: column; gap: .35rem; padding: 1rem; border-radius: 1.1rem; border: 1px solid #e8eef3; background: #fbfdfc; transition: all .15s ease; }
+.sport-card:hover { border-color: #a6f0c2; background: #ecfdf3; transform: translateY(-2px); }
+.sport-option input, .format-option input { position: absolute; opacity: 0; pointer-events: none; }
+.sport-option { position: relative; display: block; cursor: pointer; }
+.sport-option > span { display: block; padding: .8rem; border-radius: 1rem; border: 1.5px solid #e2e8f0; background: #fff; height: 100%; }
+.sport-option input:checked + span { border-color: var(--green); background: #ecfdf3; box-shadow: 0 0 0 3px rgba(31, 174, 88, .15); }
+.sport-option input:disabled + span { opacity: .55; cursor: not-allowed; }
+.format-option { position: relative; display: block; cursor: pointer; }
+.format-option > span { display: block; padding: .8rem 1rem; border-radius: 1rem; border: 1.5px solid #e2e8f0; }
+.format-option input:checked + span { border-color: var(--navy); background: #eef4fb; }
+
+.field { display: block; margin-top: .75rem; }
+.field > span { display: block; font-size: 12px; font-weight: 700; color: #465263; margin-bottom: .3rem; }
+.input { width: 100%; border: 1px solid #d6e0ea; background: #fff; border-radius: .8rem; padding: .62rem .8rem; font-size: 15px; color: #0f1a2b; outline: none; transition: border .15s, box-shadow .15s; }
+.input:focus { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(6, 59, 116, .12); }
+.stat-input { width: 3.3rem; border: 1px solid #d6e0ea; border-radius: .5rem; padding: .3rem .3rem; text-align: center; font-size: 14px; }
+
+.tab-link { padding: .75rem 1rem; font-size: 14px; font-weight: 700; color: #5b6779; border-bottom: 3px solid transparent; white-space: nowrap; }
+.tab-link.active { color: var(--navy); border-color: var(--green); }
+.tab-pill { padding: .55rem; border-radius: .6rem; color: #5b6779; }
+.tab-pill.active { background: #fff; color: var(--navy); box-shadow: 0 2px 8px -4px rgba(6, 59, 116, .4); }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+.stat-box { display: flex; flex-direction: column; gap: .15rem; padding: .9rem 1rem; border-radius: 1.1rem; background: #fff; border: 1px solid #e8eef3; }
+.stat-value { font-family: Outfit, system-ui, sans-serif; font-weight: 800; font-size: 1.6rem; color: var(--navy); line-height: 1.1; }
+.stat-label { font-size: 12px; font-weight: 600; color: #5b6779; }
+
+.team-dot { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 1.9rem; height: 1.9rem; border-radius: .6rem; color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .02em; }
+
+.match-card { background: #fff; border: 1px solid #e8eef3; border-radius: 1.1rem; padding: .85rem 1rem; }
+
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; text-align: center; }
+.tbl th { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #7b8798; padding: .55rem .5rem; border-bottom: 1px solid #e8eef3; white-space: nowrap; }
+.tbl td { padding: .6rem .5rem; border-bottom: 1px solid #f1f5f9; }
+.tbl th:first-child, .tbl td:first-child { text-align: left; }
+.tbl-tight td { padding: .3rem .25rem; }
+.form-dot { display: inline-flex; width: 1.2rem; height: 1.2rem; border-radius: 999px; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; color: #fff; }
+.form-V { background: #16954a; } .form-E { background: #94a3b8; } .form-D { background: #dc2626; }
+
+.bracket { display: flex; gap: 1.25rem; min-width: max-content; }
+.bracket-col { width: 15rem; display: flex; flex-direction: column; }
+.bracket-stack { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: .9rem; }
+.bracket-match { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; overflow: hidden; box-shadow: 0 6px 18px -12px rgba(6, 59, 116, .35); }
+
+.toast { pointer-events: auto; animation: toast-in .25s ease; }
+.toast-out { opacity: 0; transform: translateY(-6px); transition: all .4s ease; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.reveal { opacity: 0; animation: reveal .5s ease forwards; }
+@keyframes reveal { from { opacity: 0; transform: scale(.94) translateY(6px); } to { opacity: 1; transform: none; } }
+.line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

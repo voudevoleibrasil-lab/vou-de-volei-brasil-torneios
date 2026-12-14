@@ -1,0 +1,288 @@
+/*
+ * Direitos: © Antero Consultoria e Registro de Marcas. Todos os direitos reservados.
+ *
+ * Fotos e vídeos de cada evento, árbitros, o mural dos eventos e o carrossel de fotos.
+ */
+const MediaViews = (() => {
+  'use strict';
+
+  const { esc } = UI;
+  const ctx = () => TournamentViews.context();
+
+  function save(t) {
+    try { Store.save(t); } catch (err) { UI.toast('O aparelho ficou sem espaço para guardar isso. Use o modo online (servidor) para fotos e vídeos.', 'error'); return false; }
+    return true;
+  }
+
+  // ------------------------------------------------------------------ fotos e vídeos do evento
+
+  function lockedNote(what) {
+    return `<div class="mb-4 rounded-2xl bg-sun-100 px-5 py-4 text-sm text-navy-800"><b>${esc(what)} faz parte dos recursos extras.</b> Fica liberado no período de teste e nos eventos pagos. Veja a aba Cobrança deste torneio.</div>`;
+  }
+
+  function fotosTab(t, readOnly) {
+    const items = t.media || [];
+    const owner = !readOnly && Store.premium(t);
+    const locked = !readOnly && !owner ? lockedNote('A galeria de fotos e vídeos') : '';
+    const tools = !owner ? locked : `<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <p class="text-sm text-ink-500">As fotos aparecem aqui, no mural e no carrossel da plataforma quando o torneio é público. Todos podem baixar.</p>
+        <div class="flex flex-wrap gap-2">
+          <label class="btn-primary cursor-pointer">+ Fotos<input type="file" accept="image/*" multiple class="hidden" data-change="addPhotos" /></label>
+          <button class="btn-outline" data-action="addVideo">+ Vídeo</button>
+        </div>
+      </div>`;
+    if (!items.length) return tools + UI.empty('Nenhuma foto ou vídeo ainda', owner ? 'Adicione as fotos do evento. Vídeos podem ser um link do YouTube ou do Google Drive.' : 'Quando a organização publicar fotos e vídeos, eles aparecem aqui.');
+    const photos = items.filter((m) => m.type === 'photo');
+    const videos = items.filter((m) => m.type === 'video');
+    const tile = (m) => {
+      const v = m.type === 'video' ? Media.video(m.url) : null;
+      const thumb = m.type === 'photo' ? Media.img(m.url, m.caption || 'Foto do evento', 'w-full h-full object-cover', 600)
+        : (v && v.thumb ? `<img src="${esc(v.thumb)}" alt="" class="w-full h-full object-cover" loading="lazy" referrerpolicy="no-referrer" />` : '<span class="text-4xl">🎬</span>');
+      return `<div class="relative group">
+        <button class="block w-full aspect-square overflow-hidden rounded-2xl bg-slate-100 flex items-center justify-center" data-action="viewMedia" data-arg="${esc(m.id)}" aria-label="Abrir">${thumb}${m.type === 'video' ? '<span class="absolute inset-0 flex items-center justify-center"><span class="w-12 h-12 rounded-full bg-black/60 text-white text-xl flex items-center justify-center">▶</span></span>' : ''}</button>
+        ${m.caption ? `<p class="mt-1 text-xs text-ink-500 truncate">${esc(m.caption)}</p>` : ''}
+        ${owner ? `<button class="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/90 text-red-600 shadow" data-action="removeMedia" data-arg="${esc(m.id)}" aria-label="Remover">×</button>` : ''}
+      </div>`;
+    };
+    return `${tools}
+      ${photos.length ? `<h2 class="font-display text-xl font-bold text-navy-800 mb-3">Fotos <span class="text-ink-400 text-base">(${photos.length})</span></h2>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">${photos.map(tile).join('')}</div>` : ''}
+      ${videos.length ? `<h2 class="mt-8 font-display text-xl font-bold text-navy-800 mb-3">Vídeos <span class="text-ink-400 text-base">(${videos.length})</span></h2>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">${videos.map(tile).join('')}</div>` : ''}`;
+  }
+
+  async function addPhotos(input) {
+    const c = ctx();
+    if (!c || c.readOnly) return;
+    const files = Array.from(input.files || []);
+    input.value = '';
+    if (!files.length) return;
+    const t = c.t;
+    t.media = t.media || [];
+    let ok = 0;
+    for (let i = 0; i < files.length; i++) {
+      UI.toast(`Enviando foto ${i + 1} de ${files.length}...`);
+      try {
+        const item = await Media.store(files[i], 'photo', t.id);
+        t.media.push({ id: TournamentEngine.uid('md'), type: 'photo', url: item.url, downloadUrl: item.downloadUrl, name: item.name, caption: '', addedAt: new Date().toISOString() });
+        ok++;
+      } catch (err) { UI.toast(files[i].name + ': ' + err.message, 'error'); }
+    }
+    if (ok && save(t)) { UI.toast(ok + ' foto(s) adicionada(s).', 'ok'); TournamentViews.refresh(); }
+  }
+
+  function videoModal() {
+    const c = ctx();
+    if (!c || c.readOnly) return;
+    UI.modal('Adicionar vídeo', `
+      <form data-form="video" data-tid="${esc(c.t.id)}" class="space-y-1">
+        <label class="field"><span>Link do YouTube ou do Google Drive</span><input name="link" type="url" inputmode="url" class="input" placeholder="https://..." /></label>
+        <p class="text-xs text-ink-500">Ou envie um vídeo curto (até 10 MB no modo online):</p>
+        ${TournamentViews.fileSlot('videoFile', 'Arquivo de vídeo', null, 'video', 'Vídeos maiores: publique no YouTube ou no Drive e cole o link acima.')}
+        <label class="field"><span>Legenda (opcional)</span><input name="caption" maxlength="120" class="input" /></label>
+        <div class="pt-3 flex justify-end"><button class="btn-primary">Adicionar</button></div>
+      </form>`);
+  }
+
+  function saveVideo(formEl) {
+    const c = ctx();
+    const d = UI.formData(formEl);
+    const file = TournamentViews.parseItem(d.videoFile);
+    const link = Media.safeUrl(d.link);
+    if (d.link && !link) { UI.toast('O link precisa começar com https://', 'error'); return; }
+    if (!link && !file) { UI.toast('Cole um link ou envie um arquivo de vídeo.', 'error'); return; }
+    const t = c.t;
+    t.media = t.media || [];
+    t.media.push({ id: TournamentEngine.uid('md'), type: 'video', url: link || file.url, downloadUrl: file ? file.downloadUrl : '', name: file ? file.name : '', caption: d.caption || '', addedAt: new Date().toISOString() });
+    if (save(t)) { UI.closeModal(); TournamentViews.refresh(); UI.toast('Vídeo adicionado.', 'ok'); }
+  }
+
+  function viewMedia(id) {
+    const c = ctx();
+    const m = (c.t.media || []).find((x) => x.id === id);
+    if (!m) return;
+    const v = m.type === 'video' ? Media.video(m.url) : null;
+    const canDownload = m.type === 'photo' || (v && v.kind === 'file') || (v && v.provider === 'Google Drive');
+    const body = m.type === 'photo'
+      ? `<div class="flex justify-center">${Media.img(m.url, m.caption || 'Foto do evento', 'max-h-[70vh] w-auto rounded-2xl', 1600)}</div>`
+      : Media.videoPlayer(m.url);
+    UI.modal(m.caption || (m.type === 'photo' ? 'Foto' : 'Vídeo'), `${body}
+      <div class="mt-4 flex flex-wrap justify-end gap-2">
+        ${canDownload ? `<button class="btn-primary" data-action="downloadMedia" data-arg="${esc(m.id)}">Baixar</button>` : ''}
+        ${v && v.provider === 'YouTube' ? `<a class="btn-outline" href="${esc(Media.safeUrl(m.url))}" target="_blank" rel="noopener noreferrer">Abrir no YouTube</a>` : ''}
+      </div>`, { wide: true });
+  }
+
+  function downloadMedia(id) {
+    const m = (ctx().t.media || []).find((x) => x.id === id);
+    if (m) Media.open(m, true);
+  }
+
+  function removeMedia(id) {
+    const c = ctx();
+    if (!c || c.readOnly) return;
+    UI.confirmBox('Remover este item da galeria?', () => {
+      c.t.media = (c.t.media || []).filter((x) => x.id !== id);
+      if (save(c.t)) TournamentViews.refresh();
+    }, 'Remover');
+  }
+
+  // ------------------------------------------------------------------ árbitros
+
+  function arbitrosTab(t, readOnly) {
+    const refs = t.referees || [];
+    const owner = !readOnly && Store.premium(t);
+    const tools = owner ? `<div class="flex flex-wrap items-center justify-between gap-3 mb-4"><p class="text-sm text-ink-500">Nome, foto e uma descrição de cada árbitro do evento.</p><button class="btn-primary" data-action="editReferee">+ Árbitro</button></div>` : (!readOnly ? lockedNote('O cadastro de árbitros') : '');
+    if (!refs.length) return tools + UI.empty('Nenhum árbitro cadastrado', owner ? 'Cadastre a arbitragem do evento para aparecer na página pública.' : 'A organização ainda não publicou a arbitragem.');
+    return `${tools}<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">${refs.map((r) => `
+      <div class="card p-5 flex gap-4">
+        <span class="w-20 h-20 shrink-0 rounded-2xl bg-slate-100 overflow-hidden flex items-center justify-center text-3xl">${r.photo && r.photo.url ? Media.img(r.photo.url, r.name, 'w-full h-full object-cover', 300) : '🧑‍⚖️'}</span>
+        <div class="min-w-0">
+          <h3 class="font-display text-lg font-bold text-navy-800 leading-tight">${esc(r.name)}</h3>
+          ${r.role ? `<p class="text-xs font-bold uppercase tracking-wide text-brand-600 mt-1">${esc(r.role)}</p>` : ''}
+          ${r.description ? `<p class="mt-2 text-sm text-ink-600 whitespace-pre-line">${esc(r.description)}</p>` : ''}
+          ${owner ? `<div class="mt-3 flex gap-2"><button class="btn-xs" data-action="editReferee" data-arg="${esc(r.id)}">Editar</button><button class="btn-xs text-red-600" data-action="removeReferee" data-arg="${esc(r.id)}">Remover</button></div>` : ''}
+        </div>
+      </div>`).join('')}</div>`;
+  }
+
+  function refereeModal(id) {
+    const c = ctx();
+    if (!c || c.readOnly) return;
+    const r = (c.t.referees || []).find((x) => x.id === id) || { id: '', name: '', role: '', description: '', photo: null };
+    UI.modal(id ? 'Editar árbitro' : 'Novo árbitro', `
+      <form data-form="referee" data-id="${esc(r.id)}" data-tid="${esc(c.t.id)}" class="space-y-1">
+        <label class="field"><span>Nome</span><input name="name" required value="${esc(r.name)}" class="input" /></label>
+        <label class="field"><span>Função</span><input name="role" value="${esc(r.role)}" class="input" placeholder="Ex.: Árbitro principal, mesário, apontador" /></label>
+        ${TournamentViews.fileSlot('refPhoto', 'Foto', r.photo, 'avatar', '')}
+        <label class="field"><span>Descrição</span><textarea name="description" rows="3" class="input" placeholder="Experiência, federação, certificações...">${esc(r.description)}</textarea></label>
+        <div class="pt-3 flex justify-end"><button class="btn-primary">Salvar</button></div>
+      </form>`);
+  }
+
+  function saveReferee(formEl) {
+    const c = ctx();
+    const d = UI.formData(formEl);
+    if (!d.name) { UI.toast('Informe o nome.', 'error'); return; }
+    const t = c.t;
+    t.referees = t.referees || [];
+    const id = formEl.dataset.id;
+    const r = id ? t.referees.find((x) => x.id === id) : { id: TournamentEngine.uid('rf') };
+    Object.assign(r, { name: d.name, role: d.role || '', description: d.description || '', photo: TournamentViews.parseItem(d.refPhoto) });
+    if (!id) t.referees.push(r);
+    if (save(t)) { UI.closeModal(); TournamentViews.refresh(); UI.toast('Árbitro salvo.', 'ok'); }
+  }
+
+  function removeReferee(id) {
+    const c = ctx();
+    UI.confirmBox('Remover este árbitro?', () => {
+      c.t.referees = (c.t.referees || []).filter((x) => x.id !== id);
+      if (save(c.t)) TournamentViews.refresh();
+    }, 'Remover');
+  }
+
+  // ------------------------------------------------------------------ carrossel e mural
+
+  // Fotos de todos os torneios públicos, as mais recentes primeiro.
+  function photosOf(list, limit) {
+    const out = [];
+    list.forEach((t) => (t.photos || (t.media || []).filter((m) => m.type === 'photo')).forEach((m) => out.push({ url: m.url, caption: m.caption, addedAt: m.addedAt || '', tid: t.id, tname: t.name })));
+    out.sort((a, b) => String(b.addedAt).localeCompare(String(a.addedAt)));
+    return out.slice(0, limit || 24);
+  }
+
+  function carousel(photos) {
+    if (!photos.length) return '';
+    return `<div class="relative rounded-3xl overflow-hidden bg-navy-900 shadow-card" data-carousel>
+      <div class="flex overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth" data-track>
+        ${photos.map((p) => `<a href="#/p/${esc(p.tid)}/fotos" class="relative shrink-0 w-full snap-center block">
+          ${Media.img(p.url, p.caption || p.tname, 'w-full h-60 sm:h-[26rem] object-cover', 1600)}
+          <span class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-5 pt-10 pb-4 text-white">
+            <span class="block font-display font-bold text-lg leading-tight">${esc(p.tname)}</span>${p.caption ? `<span class="block text-sm text-white/80">${esc(p.caption)}</span>` : ''}
+          </span></a>`).join('')}
+      </div>
+      ${photos.length > 1 ? `<button class="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/85 text-navy-800 text-xl shadow" data-action="carousel" data-arg="-1" aria-label="Anterior">‹</button>
+      <button class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/85 text-navy-800 text-xl shadow" data-action="carousel" data-arg="1" aria-label="Próxima">›</button>` : ''}
+    </div>`;
+  }
+
+  function step(track, dir) {
+    const w = track.clientWidth || 1;
+    const max = track.scrollWidth - w;
+    let next = track.scrollLeft + dir * w;
+    if (next > max + 4) next = 0;
+    if (next < -4) next = max;
+    if (track.scrollTo) track.scrollTo({ left: next, behavior: 'smooth' }); else track.scrollLeft = next;
+  }
+
+  function carouselStep(dir, el) {
+    const box = el && el.closest('[data-carousel]');
+    const track = box && box.querySelector('[data-track]');
+    if (track) { box.dataset.touched = String(Date.now()); step(track, Number(dir) || 1); }
+  }
+
+  // Passa as fotos sozinho a cada 5 segundos (pausa por 10 s depois de um toque).
+  let timer = null;
+  function startAutoplay() {
+    if (timer || typeof window === 'undefined') return;
+    timer = setInterval(() => {
+      if (document.hidden) return;
+      document.querySelectorAll('[data-carousel]').forEach((box) => {
+        if (Date.now() - Number(box.dataset.touched || 0) < 10000) return;
+        const track = box.querySelector('[data-track]');
+        if (track && track.children.length > 1) step(track, 1);
+      });
+    }, 5000);
+  }
+
+  function muralCard(t) {
+    const s = UI.sportOf(t);
+    const cover = (t.banner && t.banner.url) || (t.cover || '');
+    const logo = (t.logo && t.logo.url) || '';
+    return `<a href="#/p/${esc(t.id)}" class="card card-hover overflow-hidden block">
+      <div class="h-32 bg-gradient-to-br from-navy-800 to-brand-600 flex items-center justify-center text-5xl">${cover ? Media.img(cover, '', 'w-full h-32 object-cover', 900) : s.emoji}</div>
+      <div class="p-5 flex gap-3">
+        ${logo ? `<span class="w-12 h-12 -mt-10 shrink-0 rounded-2xl bg-white shadow-card overflow-hidden">${Media.img(logo, '', 'w-full h-full object-cover', 160)}</span>` : ''}
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">${UI.statusChip(t.status)}<span class="chip">${s.emoji} ${esc(s.name)}</span></div>
+          <h3 class="mt-2 font-display text-lg font-bold text-navy-800 leading-tight">${esc(t.name)}</h3>
+          <p class="mt-1 text-xs text-ink-500">${t.startDate ? '📅 ' + UI.date(t.startDate) : ''}${t.location ? ' · 📍 ' + esc(t.location) : ''}</p>
+        </div>
+      </div></a>`;
+  }
+
+  async function mural(view) {
+    view.innerHTML = SiteViews.page('Mural dos eventos', 'Os torneios publicados e as fotos mais recentes.', '<div id="mural-body"><p class="text-ink-500">Carregando...</p></div>');
+    const box = document.getElementById('mural-body');
+    try {
+      const list = await Store.publicList();
+      const photos = photosOf(list, 24);
+      const sorted = list.slice().sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || '')));
+      box.innerHTML = (photos.length ? carousel(photos) : '')
+        + (sorted.length ? `<div class="${photos.length ? 'mt-8' : ''} grid sm:grid-cols-2 lg:grid-cols-3 gap-4">${sorted.map(muralCard).join('')}</div>`
+          : UI.empty('O mural está vazio', 'Quando os organizadores publicarem torneios e fotos, eles aparecem aqui.'));
+      startAutoplay();
+    } catch (err) {
+      box.innerHTML = `<p class="text-red-600">${esc(err.message)}</p>`;
+    }
+  }
+
+  // Na página inicial: carrossel e os eventos mais recentes, se houver.
+  async function homeMural(el) {
+    if (!el) return;
+    try {
+      const list = await Store.publicList();
+      if (!list.length) return;
+      const photos = photosOf(list, 12);
+      const recent = list.slice(0, 3);
+      el.innerHTML = `<section class="max-w-6xl mx-auto px-4 sm:px-6 py-10">
+        <div class="flex items-end justify-between gap-4 mb-5"><div><p class="eyebrow">Mural</p><h2 class="font-display text-2xl sm:text-3xl font-extrabold text-navy-800">Eventos e fotos</h2></div><a href="#/mural" class="btn-outline">Ver mural</a></div>
+        ${carousel(photos)}
+        <div class="${photos.length ? 'mt-6' : ''} grid sm:grid-cols-2 lg:grid-cols-3 gap-4">${recent.map(muralCard).join('')}</div>
+      </section>`;
+      startAutoplay();
+    } catch (e) { /* a página inicial funciona sem o mural */ }
+  }
+
+  return { fotosTab, addPhotos, videoModal, saveVideo, viewMedia, downloadMedia, removeMedia, arbitrosTab, refereeModal, saveReferee, removeReferee, carousel, carouselStep, photosOf, mural, homeMural };
+})();

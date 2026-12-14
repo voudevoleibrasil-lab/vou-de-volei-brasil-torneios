@@ -1,0 +1,21 @@
+{
+  "name": "vdvb-torneios-ios",
+  "version": "1.0.0",
+  "private": true,
+  "description": "App iPhone (Capacitor) da plataforma de torneios Vou de Vôlei Brasil. © Antero Consultoria e Registro de Marcas. Todos os direitos reservados.",
+  "author": "Antero Consultoria e Registro de Marcas",
+  "license": "UNLICENSED",
+  "scripts": {
+    "copiar-web": "node copiar-web.js",
+    "preparar-ios": "npm run copiar-web && npx cap add ios",
+    "atualizar-ios": "npm run copiar-web && npx cap sync ios",
+    "abrir-xcode": "npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/ios": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0"
+  }
+}

@@ -1,0 +1,66 @@
+# Arquitetura do app
+
+© Antero Consultoria e Registro de Marcas. Todos os direitos reservados.
+
+Este documento é o mapa do código, para quem for manter ou evoluir o app.
+
+## Visão geral
+
+- **Front-end:** PWA estático (HTML, CSS e JavaScript puro, sem etapa de compilação). Roda no navegador, instalado na tela inicial ou dentro dos apps das lojas (veja `docs/PUBLICAR-NAS-LOJAS.md`).
+- **Servidor:** Google Apps Script + Google Planilhas (`apps-script/`). Recebe tudo por `doPost`, guarda nas abas da planilha e confere permissões, preços e pagamentos do lado do servidor. O app nunca é a fonte da verdade quando o servidor está ligado.
+- **Dois modos:** com `apiUrl` vazio em `js/config.js`, o app funciona em modo local (dados no aparelho, tudo liberado, sem administração). Com o endereço `/exec` do Apps Script, entra no modo online.
+
+## Ordem de carregamento (index.html)
+
+Cada arquivo expõe um único módulo global. A ordem importa, porque cada módulo usa os anteriores.
+
+| Arquivo | Módulo | Papel |
+|---|---|---|
+| `js/config.js` | `APP_CONFIG` | Nome do app, endereço do servidor e contatos. Único arquivo que muda por instalação. |
+| `js/platform.js` | `Platform` | Descobre se o app está no navegador ou dentro de um app das lojas. Dentro das lojas, os pagamentos ficam escondidos. |
+| `js/tailwind.config.js` | (config) | Cores e fontes do visual. |
+| `js/sports.js` | `SportsRules` | Regras de cada esporte: placar, pontos, desempates, estatísticas e prêmios. Só configuração. |
+| `js/engine.js` | `TournamentEngine` | Sorteio, tabela, resultados, classificação, mata-mata e destaques. Não toca na tela; roda também no Node para testes. |
+| `js/pricing.js` | `PricingEngine` | Preço de cada evento, teste grátis, taxa de inscrição online, repasse, CPF/CNPJ e Pix da plataforma. **Cópia idêntica** em `apps-script/Pricing.gs`. |
+| `js/api.js` | `Api`, `ApiError` | Chamadas ao Apps Script, com tempo limite e mensagens de erro em português. |
+| `js/media.js` | `Media` | Fotos, PDFs e vídeos (redução de tamanho), Pix copia e cola (BR Code) e QR Code. |
+| `js/store.js` | `Store` | Dados: localStorage no modo local; no modo online, cópia no aparelho mais envio ao servidor. Também sessão, permissões (`can`) e chamadas da administração. |
+| `js/ui/helpers.js` | `UI` | Texto seguro (`esc`), dinheiro, datas, avisos, janelas de confirmação e formulários. |
+| `js/ui/views-site.js` | `SiteViews` | Início, preços, entrar e cadastro (com CPF/CNPJ), painel do organizador, ranking, ficha do atleta, administração e privacidade. |
+| `js/ui/views-tournament.js` | `TournamentViews` | Criar e gerenciar torneio (equipes, sorteio, jogos, tabela, chave, atletas, destaques, cobrança) e página pública. |
+| `js/ui/views-media.js` | `MediaViews` | Fotos e vídeos do evento, árbitros, mural e carrossel. |
+| `js/ui/views-registration.js` | `RegViews` | Inscrição das equipes pelo app (recurso escondido que a administração liga). |
+| `js/app.js` | (inicialização) | Rotas (`#/...`) e os três mapas de eventos da página inteira. |
+| `sw.js` | service worker | Guarda os arquivos do app para abrir rápido. Ao mudar arquivos, suba o número em `CACHE_NAME`. |
+
+## Como a tela conversa com o código
+
+`js/app.js` tem três mapas, ligados uma única vez ao documento inteiro:
+
+- `actions`: botões com `data-action="nome"` (e `data-arg` opcional).
+- `forms`: formulários com `data-form="nome"`.
+- `changes`: campos com `data-change="nome"`, disparados ao mudar o valor.
+
+Para criar um botão novo, escreva o HTML com `data-action` na tela e acrescente a função no mapa `actions`. Não use `onclick` no HTML.
+
+## Regras que valem para todo o código
+
+1. Todo texto que vem do usuário passa por `UI.esc` antes de ir para o HTML.
+2. Toda permissão da administração é conferida no servidor (`requireAdmin(token, permissão)` em `Code.gs`). O app só esconde o que a pessoa não pode usar.
+3. Preço e pagamento são recalculados no servidor com o mesmo `Pricing.gs`. Depois de mudar `js/pricing.js`, copie o arquivo inteiro para `apps-script/Pricing.gs`.
+4. Senhas nunca ficam no código nem na planilha: só o hash com sal. CPF/CNPJ de conta excluída vira um código (hash).
+5. Cada arquivo começa com o aviso de direitos da Antero Consultoria e Registro de Marcas, que também aparece no rodapé do app. Arquivos novos seguem o mesmo padrão.
+6. Módulos usam `'use strict'` e expõem só o que outras partes precisam (o `return { ... }` no fim de cada módulo é a lista pública).
+
+## Servidor (apps-script/Code.gs)
+
+O arquivo é dividido em seções marcadas com `// ---- nome`:
+
+- **entrada:** `doGet`/`doPost`, roteamento das ações e tratamento de erro.
+- **planilha:** leitura e escrita das abas, com trava (`LockService`) para gravações simultâneas.
+- **contas:** cadastro, login, sessão (`CacheService`), CPF/CNPJ, uso grátis por documento, exclusão de conta e equipe da administração com permissões (`organizadores`, `eventos`, `precos`, `repasses`, `equipe`).
+- **preços e cobrança**, **torneios**, **administração**, **arquivos (Google Drive)**, **inscrições pelo app** e **repasses**.
+
+## Testes
+
+Os testes automatizados ficam fora do pacote (no ambiente de desenvolvimento). Eles rodam o app inteiro num navegador simulado (jsdom), nos modos local e online, e o `Code.gs` com uma planilha simulada. Cobrem: motor do torneio em todos os esportes, cobrança e teste grátis, CPF/CNPJ repetido, permissões da equipe da administração, inscrição pelo app, repasses, Pix da plataforma e exclusão de conta.
