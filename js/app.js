@@ -41,6 +41,13 @@
     SiteViews.home(view());
   }
 
+  // Quem tocou em ADM sem estar logado volta para a ADM depois de entrar.
+  function afterLogin() {
+    const fromAdm = sessionStorage.getItem('vdvb-adm-login') === '1';
+    sessionStorage.removeItem('vdvb-adm-login');
+    return fromAdm ? '#/admin' : '#/painel';
+  }
+
   function markNav(path) {
     const showLogin = Store.isRemote() && !Store.isLogged();
     document.querySelectorAll('[data-auth-login]').forEach((a) => a.classList.toggle('hidden', !showLogin));
@@ -150,13 +157,13 @@
     },
     login: async (f) => {
       const d = UI.formData(f);
-      try { await Store.login(d.email, d.senha); location.hash = '#/painel'; } catch (err) { UI.toast(err.message, 'error'); }
+      try { await Store.login(d.email, d.senha); location.hash = afterLogin(); } catch (err) { UI.toast(err.message, 'error'); }
     },
     register: async (f) => {
       const d = UI.formData(f);
       if (!PricingEngine.documentDigits(d.documento)) { UI.toast('Informe um CPF ou CNPJ válido do responsável pelos eventos.', 'error'); return; }
       d.semGratisAceito = !!d.semGratisAceito;
-      try { await Store.register(d); location.hash = '#/painel'; UI.toast('Conta criada. Bem-vindo!', 'ok'); } catch (err) {
+      try { await Store.register(d); location.hash = afterLogin(); UI.toast('Conta criada. Bem-vindo!', 'ok'); } catch (err) {
         if (err.code === 'DOCUMENT_IN_USE') SiteViews.showDocumentInUse(err.contas && err.contas.length ? err.contas : ['conta já excluída']);
         UI.toast(err.message, 'error');
       }
@@ -245,7 +252,22 @@
     route();
     await Store.boot();
     if (Store.isRemote()) route();
-    if (navigator.serviceWorker && location.protocol !== 'file:' && !Platform.isBundled()) navigator.serviceWorker.register('sw.js').catch(() => {});
+    registerServiceWorker();
+  }
+
+  // Service worker: procura versão nova a cada abertura e recarrega uma vez quando ela assume.
+  function registerServiceWorker() {
+    if (!navigator.serviceWorker || location.protocol === 'file:' || Platform.isBundled()) return;
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded) return;
+      reloaded = true;
+      location.reload();
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .then((reg) => reg.update())
+      .catch(() => {});
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
