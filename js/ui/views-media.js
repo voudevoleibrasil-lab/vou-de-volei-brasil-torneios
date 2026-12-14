@@ -191,11 +191,17 @@ const MediaViews = (() => {
     return out.slice(0, limit || 24);
   }
 
+  // Fotos que a administração publicou no mural da plataforma, no mesmo formato do carrossel.
+  function platformPhotos() {
+    return Store.platformMural().filter((m) => m.type === 'photo')
+      .map((m) => ({ url: m.url, caption: m.caption, addedAt: m.addedAt || '', tid: '', tname: APP_CONFIG.appName }));
+  }
+
   function carousel(photos) {
     if (!photos.length) return '';
     return `<div class="relative rounded-3xl overflow-hidden bg-navy-900 shadow-card" data-carousel>
       <div class="flex overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth" data-track>
-        ${photos.map((p) => `<a href="#/p/${esc(p.tid)}/fotos" class="relative shrink-0 w-full snap-center block">
+        ${photos.map((p) => `<a href="${p.tid ? '#/p/' + esc(p.tid) + '/fotos' : '#/mural'}" class="relative shrink-0 w-full snap-center block">
           ${Media.img(p.url, p.caption || p.tname, 'w-full h-60 sm:h-[26rem] object-cover', 1600)}
           <span class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-5 pt-10 pb-4 text-white">
             <span class="block font-display font-bold text-lg leading-tight">${esc(p.tname)}</span>${p.caption ? `<span class="block text-sm text-white/80">${esc(p.caption)}</span>` : ''}
@@ -256,11 +262,13 @@ const MediaViews = (() => {
     const box = document.getElementById('mural-body');
     try {
       const list = await Store.publicList();
-      const photos = photosOf(list, 24);
+      const photos = platformPhotos().concat(photosOf(list, 24)).slice(0, 36);
+      const videos = Store.platformMural().filter((m) => m.type === 'video');
       const sorted = list.slice().sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || '')));
       box.innerHTML = (photos.length ? carousel(photos) : '')
+        + (videos.length ? `<h2 class="mt-8 mb-3 font-display text-xl font-bold text-navy-800">Vídeos</h2><div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">${videos.map((m) => platformTile(m, false)).join('')}</div>` : '')
         + (sorted.length ? `<div class="${photos.length ? 'mt-8' : ''} grid sm:grid-cols-2 lg:grid-cols-3 gap-4">${sorted.map(muralCard).join('')}</div>`
-          : UI.empty('O mural está vazio', 'Quando os organizadores publicarem torneios e fotos, eles aparecem aqui.'));
+          : (photos.length || videos.length ? '' : UI.empty('O mural está vazio', 'Quando os organizadores publicarem torneios e fotos, eles aparecem aqui.')));
       startAutoplay();
     } catch (err) {
       box.innerHTML = `<p class="text-red-600">${esc(err.message)}</p>`;
@@ -272,17 +280,126 @@ const MediaViews = (() => {
     if (!el) return;
     try {
       const list = await Store.publicList();
-      if (!list.length) return;
-      const photos = photosOf(list, 12);
+      const photos = platformPhotos().concat(photosOf(list, 12)).slice(0, 16);
+      if (!list.length && !photos.length) return;
       const recent = list.slice(0, 3);
       el.innerHTML = `<section class="max-w-6xl mx-auto px-4 sm:px-6 py-10">
         <div class="flex items-end justify-between gap-4 mb-5"><div><p class="eyebrow">Mural</p><h2 class="font-display text-2xl sm:text-3xl font-extrabold text-navy-800">Eventos e fotos</h2></div><a href="#/mural" class="btn-outline">Ver mural</a></div>
         ${carousel(photos)}
-        <div class="${photos.length ? 'mt-6' : ''} grid sm:grid-cols-2 lg:grid-cols-3 gap-4">${recent.map(muralCard).join('')}</div>
+        ${recent.length ? `<div class="${photos.length ? 'mt-6' : ''} grid sm:grid-cols-2 lg:grid-cols-3 gap-4">${recent.map(muralCard).join('')}</div>` : ''}
       </section>`;
       startAutoplay();
     } catch (e) { /* a página inicial funciona sem o mural */ }
   }
 
-  return { fotosTab, addPhotos, videoModal, saveVideo, viewMedia, downloadMedia, removeMedia, arbitrosTab, refereeModal, saveReferee, removeReferee, carousel, carouselStep, photosOf, mural, homeMural };
+  // ------------------------------------------------------------------ mural da plataforma (ADM)
+  // A administração publica fotos e vídeos direto no mural e no carrossel da página inicial.
+
+  function platformTile(m, removable) {
+    const v = m.type === 'video' ? Media.video(m.url) : null;
+    const thumb = m.type === 'photo' ? Media.img(m.url, m.caption || 'Foto', 'w-full h-full object-cover', 600)
+      : (v && v.thumb ? `<img src="${esc(v.thumb)}" alt="" class="w-full h-full object-cover" loading="lazy" referrerpolicy="no-referrer" />` : '<span class="text-4xl">🎬</span>');
+    return `<div class="relative">
+      <button class="block w-full aspect-square overflow-hidden rounded-2xl bg-slate-100 flex items-center justify-center" data-action="viewPlatformMedia" data-arg="${esc(m.id)}" aria-label="Abrir">${thumb}${m.type === 'video' ? '<span class="absolute inset-0 flex items-center justify-center"><span class="w-12 h-12 rounded-full bg-black/60 text-white text-xl flex items-center justify-center">▶</span></span>' : ''}</button>
+      ${m.caption ? `<p class="mt-1 text-xs text-ink-500 truncate">${esc(m.caption)}</p>` : ''}
+      ${removable ? `<button class="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/90 text-red-600 shadow" data-action="removePlatformMedia" data-arg="${esc(m.id)}" aria-label="Remover">×</button>` : ''}
+    </div>`;
+  }
+
+  function adminMuralCard() {
+    return `<div class="card p-6 mb-4">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div><h2 class="font-display text-lg font-bold text-navy-800">Mural da plataforma</h2>
+          <p class="mt-1 text-sm text-ink-500">Fotos e vídeos postados aqui aparecem na hora no Mural e no carrossel da página inicial.</p></div>
+        <div class="flex flex-wrap gap-2">
+          <label class="btn-primary cursor-pointer">+ Fotos<input type="file" accept="image/*" multiple class="hidden" data-change="addPlatformPhotos" /></label>
+          <button class="btn-outline" data-action="addPlatformVideo">+ Vídeo</button>
+        </div>
+      </div>
+      <label class="field mt-3"><span>Legenda das próximas fotos (opcional)</span><input id="mural-caption" maxlength="120" class="input" placeholder="Ex.: Final do Torneio de Verão" /></label>
+      <div id="admin-mural" class="mt-3 text-sm text-ink-500">Carregando...</div>
+    </div>`;
+  }
+
+  async function loadAdminMural() {
+    const box = document.getElementById('admin-mural');
+    if (!box) return;
+    try { await Store.publicList(); } catch (e) { /* mostra o que já se sabe */ }
+    const items = Store.platformMural();
+    box.innerHTML = items.length
+      ? `<div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-3">${items.slice().reverse().map((m) => platformTile(m, true)).join('')}</div>
+         <p class="mt-2 text-[11px] text-ink-400">${items.length} item(ns). O mural guarda os ${Store.MURAL_LIMIT} mais recentes.</p>`
+      : '<p>Nada postado ainda. Toque em + Fotos ou + Vídeo.</p>';
+  }
+
+  async function saveMural(items, okText) {
+    try { await Store.adminSetMural(items); UI.toast(okText, 'ok'); } catch (err) { UI.toast(err.message, 'error'); }
+    loadAdminMural();
+  }
+
+  async function addPlatformPhotos(input) {
+    const files = Array.from(input.files || []);
+    input.value = '';
+    if (!files.length) return;
+    const captionEl = document.getElementById('mural-caption');
+    const caption = captionEl ? captionEl.value.trim() : '';
+    const items = Store.platformMural().slice();
+    let ok = 0;
+    for (let i = 0; i < files.length; i++) {
+      UI.toast(`Enviando foto ${i + 1} de ${files.length}...`);
+      try {
+        const item = await Media.store(files[i], 'photo', '');
+        items.push({ id: TournamentEngine.uid('mu'), type: 'photo', url: item.url, downloadUrl: item.downloadUrl || '', caption, addedAt: new Date().toISOString() });
+        ok++;
+      } catch (err) { UI.toast(files[i].name + ': ' + err.message, 'error'); }
+    }
+    if (ok) await saveMural(items, ok + ' foto(s) no mural.');
+  }
+
+  function platformVideoModal() {
+    UI.modal('Vídeo no mural', `
+      <form data-form="platformVideo" data-tid="" class="space-y-1">
+        <label class="field"><span>Link do YouTube ou do Google Drive</span><input name="link" type="url" inputmode="url" class="input" placeholder="https://..." /></label>
+        <p class="text-xs text-ink-500">Ou envie um vídeo curto (até 10 MB):</p>
+        ${TournamentViews.fileSlot('videoFile', 'Arquivo de vídeo', null, 'video', 'Vídeos maiores: publique no YouTube ou no Drive e cole o link acima.')}
+        <label class="field"><span>Legenda (opcional)</span><input name="caption" maxlength="120" class="input" /></label>
+        <div class="pt-3 flex justify-end"><button class="btn-primary">Publicar no mural</button></div>
+      </form>`);
+  }
+
+  async function savePlatformVideo(formEl) {
+    const d = UI.formData(formEl);
+    const file = TournamentViews.parseItem(d.videoFile);
+    const link = Media.safeUrl(d.link);
+    if (d.link && !link) { UI.toast('O link precisa começar com https://', 'error'); return; }
+    if (!link && !file) { UI.toast('Cole um link ou envie um arquivo de vídeo.', 'error'); return; }
+    const items = Store.platformMural().slice();
+    items.push({ id: TournamentEngine.uid('mu'), type: 'video', url: link || file.url, downloadUrl: file ? file.downloadUrl || '' : '', caption: d.caption || '', addedAt: new Date().toISOString() });
+    UI.closeModal();
+    await saveMural(items, 'Vídeo no mural.');
+  }
+
+  function removePlatformMedia(id) {
+    UI.confirmBox('Tirar este item do mural?', () => saveMural(Store.platformMural().filter((m) => m.id !== id), 'Item retirado.'), 'Tirar');
+  }
+
+  function viewPlatformMedia(id) {
+    const m = Store.platformMural().find((x) => x.id === id);
+    if (!m) return;
+    const v = m.type === 'video' ? Media.video(m.url) : null;
+    const body = m.type === 'photo'
+      ? `<div class="flex justify-center">${Media.img(m.url, m.caption || 'Foto', 'max-h-[70vh] w-auto rounded-2xl', 1600)}</div>`
+      : Media.videoPlayer(m.url);
+    UI.modal(m.caption || (m.type === 'photo' ? 'Foto' : 'Vídeo'), `${body}
+      <div class="mt-4 flex flex-wrap justify-end gap-2">
+        ${m.type === 'photo' || (v && v.kind === 'file') ? `<button class="btn-primary" data-action="downloadPlatformMedia" data-arg="${esc(m.id)}">Baixar</button>` : ''}
+      </div>`, { wide: true });
+  }
+
+  function downloadPlatformMedia(id) {
+    const m = Store.platformMural().find((x) => x.id === id);
+    if (m) Media.open(m, true);
+  }
+
+  return { adminMuralCard, loadAdminMural, addPlatformPhotos, platformVideoModal, savePlatformVideo, removePlatformMedia, viewPlatformMedia, downloadPlatformMedia, fotosTab, addPhotos, videoModal, saveVideo, viewMedia, downloadMedia, removeMedia, arbitrosTab, refereeModal, saveReferee, removeReferee, carousel, carouselStep, photosOf, mural, homeMural };
 })();

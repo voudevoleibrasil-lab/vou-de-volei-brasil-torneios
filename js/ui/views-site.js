@@ -378,10 +378,10 @@ const SiteViews = (() => {
     view.innerHTML = page('Política de Privacidade e uso de imagens', 'Como a plataforma trata dados pessoais, conforme a LGPD (Lei 13.709/2018).', `
       <article class="card p-6 sm:p-8 max-w-3xl">
         ${sec('1. Quem somos', '<p>A plataforma Vou de Vôlei Brasil Torneios é mantida pela Antero Consultoria e Registro de Marcas, que define como os dados são tratados (controladora). Cada organizador é responsável pelos dados que cadastra sobre o seu evento, equipes, atletas e árbitros.</p>')}
-        ${sec('2. Quais dados tratamos', '<p><b>Organizadores:</b> nome, CPF ou CNPJ do responsável, e-mail, telefone ou WhatsApp e senha (guardada de forma cifrada). O CPF/CNPJ serve para identificar o responsável pelos eventos e evitar mais de um teste grátis para a mesma pessoa ou empresa; ele não aparece nas páginas públicas e só é visto pelo próprio organizador e pela administração.</p><p><b>Eventos:</b> nome, local, datas, regulamento, contatos do responsável, equipes, nomes e números dos atletas, resultados, estatísticas, fotos e vídeos, e nome, foto e descrição dos árbitros.</p><p><b>Inscrições pelo app:</b> nome da equipe, logo, nome e contato do capitão, atletas e comprovante de pagamento.</p>')}
+        ${sec('2. Quais dados tratamos', '<p><b>Organizadores:</b> nome, CPF ou CNPJ do responsável, e-mail, telefone ou WhatsApp e senha (guardada de forma cifrada). O CPF/CNPJ serve para identificar o responsável pelos eventos e evitar mais de um teste grátis para a mesma pessoa ou empresa; ele não aparece nas páginas públicas e só é visto pelo próprio organizador e pela administração.</p><p><b>Eventos:</b> nome, local, datas, regulamento, contatos do responsável, equipes, nomes e números dos atletas, resultados, estatísticas, fotos e vídeos, e nome, foto e descrição dos árbitros.</p><p><b>Cadastro dos atletas:</b> documento (CPF ou RG), data de nascimento e foto, informados pelo organizador para a inscrição e a conferência da categoria de idade. No caso de atletas menores de idade, o organizador declara ter a autorização do responsável legal.</p><p><b>Inscrições pelo app:</b> nome da equipe, logo, nome e contato do capitão, atletas e comprovante de pagamento.</p>')}
         ${sec('3. Para que usamos', '<p>Para organizar e divulgar os eventos (tabelas, resultados, destaques, rankings, mural e galeria), permitir a inscrição das equipes, cobrar o uso da plataforma e falar com os organizadores. As bases legais são a execução do serviço contratado, o consentimento e o legítimo interesse na divulgação esportiva dos eventos.</p>')}
         ${sec('4. Imagens', '<p>Ao criar a conta, o organizador autoriza a divulgação das fotos e vídeos que publicar e declara ter a autorização das pessoas que aparecem nelas (ou de seus responsáveis, no caso de menores de idade). Qualquer pessoa pode pedir a retirada de uma imagem pelo contato abaixo.</p>')}
-        ${sec('5. O que fica público', '<p>Na página do evento ficam públicos: informações do evento, equipes, nomes dos atletas, jogos, resultados, classificação, destaques, fotos, vídeos e árbitros. Os contatos das equipes, as inscrições e os comprovantes ficam visíveis só para o responsável do evento e para a administração. Os contatos do responsável só aparecem se ele escolher mostrar.</p>')}
+        ${sec('5. O que fica público', '<p>Na página do evento ficam públicos: informações do evento, equipes, nomes dos atletas, jogos, resultados, classificação, destaques, fotos, vídeos e árbitros. Os contatos das equipes, as inscrições, os comprovantes e o cadastro dos atletas (documento, data de nascimento e foto) ficam visíveis só para o responsável do evento e para a administração. Os contatos do responsável só aparecem se ele escolher mostrar.</p>')}
         ${sec('6. Onde ficam e com quem compartilhamos', '<p>Os dados ficam em serviços do Google (Planilhas e Drive) usados pela plataforma. Não vendemos dados. Quando a inscrição pelo app está ligada, as equipes pagam por Pix à plataforma, que repassa o valor ao organizador já sem a taxa do evento.</p>')}
         ${sec('7. Por quanto tempo', '<p>Enquanto a conta e os eventos existirem, e depois pelo tempo exigido por lei. O organizador pode apagar os seus eventos a qualquer momento.</p>')}
         ${sec('8. Seus direitos', '<p>Você pode pedir acesso, correção, exclusão, portabilidade e informações sobre o uso dos seus dados, e retirar o consentimento, pelo contato da administração da plataforma. O organizador também pode excluir a própria conta no painel (Meus torneios › Excluir minha conta): os dados pessoais, torneios, inscrições e atletas são apagados, e fica guardado só um código cifrado do CPF/CNPJ, para impedir que o uso grátis seja repetido.</p>')}
@@ -394,13 +394,39 @@ const SiteViews = (() => {
   function athletesList(view) {
     const list = Store.athletes();
     view.innerHTML = page('Atletas', 'Toque em um atleta para ver a ficha e a evolução.', list.length
-      ? `<div class="card divide-y divide-slate-100">${list.map((a) => `<a href="#/atleta/${a.id}" class="flex items-center justify-between px-5 py-3 hover:bg-slate-50"><span class="font-semibold text-navy-800">${esc(a.name)}</span><span class="text-ink-400">›</span></a>`).join('')}</div>`
+      ? `<div class="card divide-y divide-slate-100">${list.map((a) => `<a href="#/atleta/${a.id}" class="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50"><span class="flex items-center gap-3"><span class="w-10 h-10 shrink-0 rounded-xl bg-slate-100 overflow-hidden flex items-center justify-center">${a.photo && a.photo.url ? Media.img(a.photo.url, a.name, 'w-full h-full object-cover', 120) : '👤'}</span><span><span class="block font-semibold text-navy-800">${esc(a.name)}</span>${a.birthDate ? `<span class="block text-xs text-ink-400">Nascimento: ${esc(UI.date ? UI.date(a.birthDate) : a.birthDate)}</span>` : ''}</span></span><span class="text-ink-400">›</span></a>`).join('')}</div>`
       : UI.empty('Nenhum atleta ainda', 'Os atletas entram aqui quando você cadastra os jogadores das equipes.'));
+  }
+
+  // Cadastro do atleta: foto, documento e nascimento. Fica só no cadastro do organizador
+  // (e na planilha da administração); nunca vai para as páginas públicas dos torneios.
+  function athleteDataCard(a) {
+    if (!a) return '';
+    return `<form class="card p-6 mb-4" data-form="athleteData" data-id="${esc(a.id)}" data-tid="">
+      <div class="flex flex-wrap items-start justify-between gap-2"><h2 class="font-display text-lg font-bold text-navy-800">Cadastro do atleta</h2><span class="chip">🔒 Só você e a ADM veem</span></div>
+      <div class="mt-3 grid sm:grid-cols-3 gap-x-4">
+        <div class="sm:row-span-2">${TournamentViews.fileSlot('athletePhoto', 'Foto do atleta', a.photo, 'avatar', 'Rosto bem visível. Fica no cadastro, não nas páginas públicas.')}</div>
+        <label class="field sm:col-span-2"><span>Nome</span><input name="name" required value="${esc(a.name)}" class="input" /></label>
+        <label class="field"><span>Documento (CPF ou RG)</span><input name="document" maxlength="20" value="${esc(a.document || '')}" class="input" autocomplete="off" /></label>
+        <label class="field"><span>Data de nascimento</span><input name="birthDate" type="date" value="${esc(a.birthDate || '')}" class="input" /></label>
+      </div>
+      <p class="mt-2 text-xs text-ink-500">Dados pessoais tratados conforme a LGPD (Lei 13.709/2018), só para a inscrição e a conferência da categoria. Para atletas menores de idade, colete a autorização do responsável.</p>
+      <button class="btn-primary mt-4">Salvar cadastro</button>
+    </form>`;
+  }
+
+  function saveAthleteData(f) {
+    const a = Store.athlete(f.dataset.id);
+    if (!a) return;
+    const d = UI.formData(f);
+    if (!d.name) { UI.toast('Informe o nome.', 'error'); return; }
+    Store.saveAthlete(Object.assign({}, a, { name: d.name.trim(), document: (d.document || '').trim(), birthDate: d.birthDate || '', photo: TournamentViews.parseItem(d.athletePhoto) }));
+    UI.toast('Cadastro salvo.', 'ok');
   }
 
   async function athlete(view, id) {
     const a = Store.athlete(id);
-    view.innerHTML = page(a ? a.name : 'Atleta', 'Ficha individual', '<div id="athlete-body">Carregando...</div>');
+    view.innerHTML = page(a ? a.name : 'Atleta', 'Ficha individual', `${athleteDataCard(a)}<div id="athlete-body">Carregando...</div>`);
     const tournaments = await Store.allForRanking();
     const profile = TournamentEngine.athleteProfile(tournaments, id);
     const box = document.getElementById('athlete-body');
@@ -427,20 +453,24 @@ const SiteViews = (() => {
   async function ranking(view, query) {
     const params = new URLSearchParams(query || '');
     const sportId = params.get('esporte') || 'futebol';
-    const category = params.get('categoria') || '';
+    const gender = params.get('naipe') || '';
+    const ageGroup = params.get('idade') || '';
+    const inCategory = (t) => { const c = SportsRules.categoryOf(t); return (!gender || c.gender === gender) && (!ageGroup || c.ageGroup === ageGroup); };
+    const sel = (name, list, current, empty) => `<select name="${name}" class="input"><option value="">${empty}</option>${list.map((c) => `<option ${c === current ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>`;
     view.innerHTML = page('Ranking', 'As melhores equipes e atletas somando os torneios.', `
       <form class="card p-4 flex flex-wrap gap-3 items-end" data-form="rankingFilter">
         <label class="field flex-1 min-w-[180px]"><span>Esporte</span><select name="esporte" class="input">${Object.values(SportsRules.SPORTS).map((s) => `<option value="${s.id}" ${s.id === sportId ? 'selected' : ''}>${s.emoji} ${esc(s.name)}</option>`).join('')}</select></label>
-        <label class="field flex-1 min-w-[160px]"><span>Categoria</span><select name="categoria" class="input"><option value="">Todas</option>${SportsRules.CATEGORIES.map((c) => `<option ${c === category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+        <label class="field flex-1 min-w-[140px]"><span>Naipe</span>${sel('naipe', SportsRules.GENDERS, gender, 'Todos')}</label>
+        <label class="field flex-1 min-w-[140px]"><span>Categoria de idade</span>${sel('idade', SportsRules.AGE_GROUPS, ageGroup, 'Todas')}</label>
         <button class="btn-primary">Filtrar</button>
       </form>
       <div id="ranking-body" class="mt-6">Carregando...</div>`);
-    const tournaments = (await Store.allForRanking()).filter((t) => (t.matches || []).length);
-    const teams = TournamentEngine.teamRanking(tournaments, sportId, category);
+    const tournaments = (await Store.allForRanking()).filter((t) => (t.matches || []).length && inCategory(t));
+    const teams = TournamentEngine.teamRanking(tournaments, sportId, '');
     const sport = UI.sport(sportId);
     // Atletas: soma por cadastro de atleta (ou pelo nome, quando não há cadastro).
     const athletes = {};
-    tournaments.filter((t) => t.sport === sportId && (!category || t.category === category)).forEach((t) => {
+    tournaments.filter((t) => t.sport === sportId).forEach((t) => {
       Object.values(TournamentEngine.playerTotals(t)).forEach((e) => {
         const key = e.player.athleteId || 'n:' + UI.normalize(e.player.name);
         const row = athletes[key] || (athletes[key] = { id: e.player.athleteId, name: e.player.name, team: e.player.teamName, jogos: 0, mvps: 0, index: 0, main: 0 });
@@ -482,6 +512,7 @@ const SiteViews = (() => {
     const p = Store.pricing();
     const can = Store.can;
     view.innerHTML = page('Administração', 'Você vê só as áreas liberadas para a sua conta.', `
+      ${can('mural') ? MediaViews.adminMuralCard() : ''}
       ${can('precos') ? `<div class="grid lg:grid-cols-2 gap-4">
         <form class="card p-6" data-form="pricing">
           <h2 class="font-display text-lg font-bold text-navy-800">Tabela de preços</h2>
@@ -537,13 +568,14 @@ const SiteViews = (() => {
         <h2 class="font-display text-lg font-bold text-navy-800">Torneios e pagamentos</h2>
         <div id="admin-list" class="mt-3 text-sm text-ink-500">Carregando...</div>
       </div>` : ''}`);
+    if (can('mural')) MediaViews.loadAdminMural();
     if (can('eventos')) loadAdminList();
     if (can('organizadores')) loadAdminOrganizers();
     if (can('repasses') && Number(p.appRegEnabled)) loadAdminPayouts();
     if (can('equipe')) loadAdminTeam();
   }
 
-  const TEAM_AREAS = [['organizadores', 'Organizadores'], ['eventos', 'Torneios e liberações'], ['precos', 'Tabela de preços e lucro'], ['repasses', 'Pagamentos e repasses'], ['equipe', 'Equipe da administração']];
+  const TEAM_AREAS = [['organizadores', 'Organizadores'], ['eventos', 'Torneios e liberações'], ['precos', 'Tabela de preços e lucro'], ['repasses', 'Pagamentos e repasses'], ['mural', 'Mural (fotos e vídeos)'], ['equipe', 'Equipe da administração']];
 
   async function loadAdminTeam() {
     const box = document.getElementById('admin-team');
@@ -676,5 +708,5 @@ const SiteViews = (() => {
       <p class="mt-1 text-xs text-ink-500">${be ? `Com eventos deste tamanho, ${be} evento(s) pago(s) por mês cobrem o custo fixo.` : ''} Impostos não estão incluídos (dependem de como você formalizar a empresa).</p>`;
   }
 
-  return { privacy, loadAdminTeam, adminTeamSave, adminTeamRemove, trialBanner, documentBanner, checkDocument, showDocumentInUse, loadAdminOrganizers, loadAdminPayouts, adminPayout, adminConfirmPay, adminReceipt, home, publicTournaments, pricingPage, simulate, login, dashboard, athletesList, athlete, ranking, admin, loadAdminList, profit, page, tournamentCard };
+  return { saveAthleteData, privacy, loadAdminTeam, adminTeamSave, adminTeamRemove, trialBanner, documentBanner, checkDocument, showDocumentInUse, loadAdminOrganizers, loadAdminPayouts, adminPayout, adminConfirmPay, adminReceipt, home, publicTournaments, pricingPage, simulate, login, dashboard, athletesList, athlete, ranking, admin, loadAdminList, profit, page, tournamentCard };
 })();

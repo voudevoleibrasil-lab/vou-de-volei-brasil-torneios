@@ -17,7 +17,7 @@ const TournamentViews = (() => {
     const sets = s.sets || {};
     const f = (s.formations || [])[0];
     return {
-      id: E.uid('t'), name: '', sport: s.id, formation: f ? f.id : '', teamSize: f ? f.size : 0, category: 'Livre', format: 'grupos', status: 'rascunho', public: false,
+      id: E.uid('t'), name: '', sport: s.id, formation: f ? f.id : '', teamSize: f ? f.size : 0, category: 'Livre', gender: '', ageGroup: '', format: 'grupos', status: 'rascunho', public: false,
       settings: { turns: 1, groupCount: 2, qualifiersPerGroup: 2, thirdPlace: true, seeding: 'cabecas', bestOf: sets.bestOf || '', pointsPerSet: sets.pointsPerSet || '', tieBreakPoints: sets.tieBreakPoints || '', superTieBreak: false, matchDuration: '', customPoints: false, winPts: '', drawPts: '', lossPts: '' },
       location: '', mapsUrl: '', startDate: '', endDate: '', description: '', entryFee: '', contact: '',
       logo: null, banner: null, regulation: null,
@@ -44,6 +44,15 @@ const TournamentViews = (() => {
       </div>
       ${hint ? `<p class="mt-1 text-[11px] text-ink-400">${esc(hint)}</p>` : ''}
     </div>`;
+  }
+
+  // Naipe e faixa de idade (as mesmas para todos os esportes).
+  function categoryFields(t) {
+    const c = SportsRules.categoryOf(t);
+    const opts = (list, current, empty) => `<option value="">${empty}</option>` + list.map((x) => `<option ${x === current ? 'selected' : ''}>${esc(x)}</option>`).join('');
+    return `<label class="field"><span>Naipe</span><select name="gender" class="input">${opts(SportsRules.GENDERS, c.gender, 'Livre (sem naipe)')}</select></label>
+      <label class="field"><span>Categoria de idade</span><select name="ageGroup" class="input">${opts(SportsRules.AGE_GROUPS, c.ageGroup, 'Livre (sem idade)')}</select></label>
+      <p class="sm:col-span-2 -mt-1 mb-2 text-[11px] text-ink-400">A idade é conferida pela data de nascimento, com a idade que o atleta completa no ano do torneio: Sub-15 vai até 14 anos; Master 40+ é de 40 anos em diante. Para várias categorias no mesmo evento, crie um torneio para cada uma.</p>`;
   }
 
   function formationOptions(s, current) {
@@ -90,7 +99,7 @@ const TournamentViews = (() => {
             <p class="eyebrow">2. Dados do evento</p>
             <div class="mt-3 grid sm:grid-cols-2 gap-x-4">
               <label class="field sm:col-span-2"><span>Nome do torneio</span><input name="name" required value="${esc(t.name)}" class="input" placeholder="Ex.: Copa de Verão 2027" /></label>
-              <label class="field"><span>Categoria</span><input name="category" list="cat-list" value="${esc(t.category)}" class="input" /><datalist id="cat-list">${SportsRules.CATEGORIES.map((c) => `<option value="${esc(c)}">`).join('')}</datalist></label>
+              ${categoryFields(t)}
               <label class="field"><span>Local (nome)</span><input name="location" value="${esc(t.location)}" class="input" placeholder="Arena, quadra, cidade" /></label>
               <label class="field sm:col-span-2"><span>Link do Google Maps</span><input name="mapsUrl" type="url" inputmode="url" value="${esc(t.mapsUrl || '')}" class="input" placeholder="Cole aqui o link de compartilhar do Google Maps" /></label>
               <label class="field"><span>Início</span><input name="startDate" type="date" value="${esc(t.startDate)}" class="input" /></label>
@@ -280,7 +289,10 @@ const TournamentViews = (() => {
       t.formation = f ? f.id : '';
       t.teamSize = f ? f.size : 0;
     }
-    ['name', 'category', 'location', 'mapsUrl', 'startDate', 'endDate', 'contact', 'description', 'format'].forEach((k) => { if (d[k] !== undefined) t[k] = d[k]; });
+    t.gender = SportsRules.GENDERS.indexOf(d.gender) >= 0 ? d.gender : '';
+    t.ageGroup = SportsRules.AGE_GROUPS.indexOf(d.ageGroup) >= 0 ? d.ageGroup : '';
+    t.category = SportsRules.categoryLabel(t.gender, t.ageGroup);
+    ['name', 'location', 'mapsUrl', 'startDate', 'endDate', 'contact', 'description', 'format'].forEach((k) => { if (d[k] !== undefined) t[k] = d[k]; });
     t.entryFee = d.entryFee;
     t.logo = parseItem(d.logo);
     t.banner = parseItem(d.banner);
@@ -505,6 +517,7 @@ const TournamentViews = (() => {
         <p class="text-sm text-ink-500">${list.length} ${esc(label.toLowerCase())}(s) · ${E.allPlayers(t).length} atleta(s)${!ctx.readOnly && t.settings.seeding === 'cabecas' ? ' · marque ⭐ nos cabeças de chave' : ''}</p>
         ${actions}
       </div>
+      ${!ctx.readOnly && outOfAge(t).length ? `<p class="mb-4 text-xs rounded-xl bg-red-50 border border-red-200 text-navy-800 px-4 py-3"><b>⚠ Atletas fora da idade da categoria ${esc(SportsRules.categoryOf(t).ageGroup)}:</b> ${outOfAge(t).map((p) => esc(p.name + ' (' + p.teamName + ')')).join(', ')}. Confira as datas de nascimento ou o regulamento.</p>` : ''}
       ${locked && !ctx.readOnly ? '<p class="mb-4 text-xs rounded-xl bg-sun-100 text-navy-800 px-4 py-3">O sorteio já foi feito. Você pode editar nomes e atletas à vontade; para incluir ou tirar equipes, refaça o sorteio na aba Jogos.</p>' : ''}
       ${list.length ? `<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">${list.map((tm) => `
         <div class="card p-4 ${ctx.readOnly ? '' : 'card-hover cursor-pointer'}" ${ctx.readOnly ? '' : `data-action="editTeam" data-arg="${esc(tm.id)}"`}>
@@ -545,12 +558,32 @@ const TournamentViews = (() => {
       </form>`);
   }
 
+  // Documento e nascimento ficam no cadastro do atleta (privado do organizador), nunca no torneio público.
   function playerRow(sport, p) {
-    return `<div class="player-row grid grid-cols-12 gap-2" data-player-id="${esc(p.id || '')}" data-athlete-id="${esc(p.athleteId || '')}">
+    const a = (p.athleteId && Store.athlete(p.athleteId)) || {};
+    const fit = SportsRules.fitsAgeGroup(a.birthDate, SportsRules.categoryOf(ctx.t || {}).ageGroup, refYear(ctx.t || {}));
+    return `<div class="player-row rounded-2xl border border-slate-200 p-2 grid grid-cols-12 gap-2" data-player-id="${esc(p.id || '')}" data-athlete-id="${esc(p.athleteId || '')}">
       <input name="pnumber" value="${esc(p.number || '')}" class="input col-span-2 text-center" placeholder="Nº" inputmode="numeric" />
       <input name="pname" value="${esc(p.name || '')}" class="input col-span-6" placeholder="Nome do atleta" />
       <select name="pposition" class="input col-span-4"><option value="">Posição</option>${sport.positions.map((x) => `<option ${x === p.position ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+      <label class="col-span-7 text-[11px] font-semibold text-ink-500">Documento (CPF ou RG)<input name="pdoc" value="${esc(a.document || '')}" maxlength="20" class="input mt-0.5" placeholder="Só você e a ADM veem" autocomplete="off" /></label>
+      <label class="col-span-5 text-[11px] font-semibold text-ink-500">Nascimento${fit === false ? ' <span class="text-red-600">⚠ fora da idade</span>' : ''}<input name="pbirth" type="date" value="${esc(a.birthDate || '')}" class="input mt-0.5" /></label>
     </div>`;
+  }
+
+  function refYear(t) {
+    const m = String(t.startDate || '').match(/^(\d{4})/);
+    return m ? Number(m[1]) : new Date().getFullYear();
+  }
+
+  // Atletas com data de nascimento fora da faixa de idade do torneio.
+  function outOfAge(t) {
+    const age = SportsRules.categoryOf(t).ageGroup;
+    if (!age) return [];
+    return E.allPlayers(t).filter((p) => {
+      const a = p.athleteId && Store.athlete(p.athleteId);
+      return a && SportsRules.fitsAgeGroup(a.birthDate, age, refYear(t)) === false;
+    });
   }
 
   function addPlayerRow() {
@@ -578,6 +611,11 @@ const TournamentViews = (() => {
       const pid = row.dataset.playerId || E.uid('p');
       const old = oldById[pid] || {};
       const athlete = old.athleteId && UI.normalize(old.name) === UI.normalize(name) ? Store.athlete(old.athleteId) || Store.athleteByName(name) : Store.athleteByName(name);
+      if (athlete) {
+        const doc = row.querySelector('[name=pdoc]').value.trim();
+        const birth = row.querySelector('[name=pbirth]').value;
+        if (doc !== (athlete.document || '') || birth !== (athlete.birthDate || '')) Store.saveAthlete(Object.assign({}, athlete, { document: doc, birthDate: birth }));
+      }
       players.push({ id: pid, athleteId: athlete ? athlete.id : null, name, number: row.querySelector('[name=pnumber]').value.trim(), position: row.querySelector('[name=pposition]').value });
     });
     String(d.paste || '').split('\n').map((l) => l.trim()).filter(Boolean).forEach((line) => {
@@ -594,6 +632,9 @@ const TournamentViews = (() => {
     commit(t);
     UI.closeModal();
     refresh();
+    const age = SportsRules.categoryOf(t).ageGroup;
+    const out = outOfAge(t).filter((p) => players.some((x) => x.id === p.id));
+    if (out.length) UI.toast(`${out.map((p) => p.name).join(', ')}: fora da idade da categoria ${age}. Confira o regulamento.`, 'error');
   }
 
   function removeTeam(id) {
@@ -982,7 +1023,9 @@ const TournamentViews = (() => {
     const e = E.playerTotals(t)[pid];
     if (!e) return;
     const stats = SportsRules.displayStats(s);
+    const a = !ctx.readOnly && e.player.athleteId ? Store.athlete(e.player.athleteId) : null;
     UI.modal(e.player.name, `
+      ${a && a.photo && a.photo.url ? `<div class="mb-3 flex justify-center">${Media.img(a.photo.url, e.player.name, 'w-24 h-24 rounded-2xl object-cover', 300)}</div>` : ''}
       <p class="text-sm text-ink-500">${esc(e.player.teamName)}${e.player.position ? ' · ' + esc(e.player.position) : ''}${e.player.number ? ' · nº ' + esc(e.player.number) : ''}</p>
       <div class="mt-4 grid grid-cols-3 gap-2">
         <div class="stat-box"><span class="stat-value">${e.jogos}</span><span class="stat-label">Jogos</span></div>
