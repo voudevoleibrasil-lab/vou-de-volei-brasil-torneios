@@ -37,6 +37,7 @@ body { background: #fbfdfc; }
 .btn-xs:hover { background: #d7e5f5; }
 .btn-lg { padding: 1rem 1.3rem; border-radius: 1.1rem; font-size: 1rem; white-space: normal; text-align: left; }
 .btn-sm { padding: .45rem .85rem; font-size: 13px; }
+[data-auth-login].hidden { display: none; }
 
 .nav-link { padding: .5rem .8rem; border-radius: .7rem; color: var(--navy); }
 .nav-link:hover, .nav-link.active { background: #eef4fb; }
