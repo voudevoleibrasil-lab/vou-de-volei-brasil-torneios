@@ -42,6 +42,8 @@
   }
 
   function markNav(path) {
+    const showLogin = Store.isRemote() && !Store.isLogged();
+    document.querySelectorAll('[data-auth-login]').forEach((a) => a.classList.toggle('hidden', !showLogin));
     document.querySelectorAll('[data-nav]').forEach((a) => {
       const target = a.getAttribute('data-nav');
       a.classList.toggle('active', target === '/' ? path === '#/' || path === '' || path === '#' : path.startsWith('#' + target));
@@ -67,7 +69,7 @@
       document.getElementById('form-register').classList.toggle('hidden', arg !== 'register');
     },
     adminTeamRemove: (arg) => SiteViews.adminTeamRemove(arg),
-    logout: () => { Store.logout(); location.hash = '#/'; UI.toast('Você saiu.'); },
+    logout: () => { Store.logout(); if (location.hash === '#/' || !location.hash) route(); else location.hash = '#/'; UI.toast('Você saiu.'); },
     exportBackup: () => {
       const blob = new Blob([Store.exportJson()], { type: 'application/json' });
       const a = document.createElement('a');
