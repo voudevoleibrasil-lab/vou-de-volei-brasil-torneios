@@ -4,7 +4,7 @@
  * Guarda uma cópia dos arquivos do próprio app para abrir rápido e funcionar com internet fraca.
  * Os dados do servidor (Apps Script) nunca ficam aqui: vêm sempre da rede.
  */
-const CACHE_NAME = 'vdvb-torneios-v8';
+const CACHE_NAME = 'vdvb-torneios-v9';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'js/config.js', 'js/platform.js', 'js/tailwind.config.js', 'js/sports.js', 'js/engine.js', 'js/pricing.js', 'js/api.js', 'js/media.js', 'js/store.js', 'js/app.js', 'js/ui/helpers.js', 'js/ui/views-site.js', 'js/ui/views-tournament.js', 'js/ui/views-media.js', 'js/ui/views-registration.js', 'assets/img/logo.jpg', 'assets/img/logo-square.jpg'];
 
 self.addEventListener('install', (event) => {
