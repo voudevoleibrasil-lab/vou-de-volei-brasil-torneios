@@ -20,7 +20,7 @@ const SiteViews = (() => {
             <h1 class="mt-6 font-display font-extrabold text-[2.6rem] leading-[1.02] sm:text-6xl text-navy-800 tracking-tight">
               Torneio é festa.<br><span class="text-brand-600">Organizar</span> é jogar mais.
             </h1>
-            <p class="mt-6 text-lg text-ink-600 leading-relaxed max-w-xl">Cadastre seu campeonato de futebol, futsal, vôlei de quadra, vôlei de areia, beach tennis, futevôlei ou carimba. O sorteio dos grupos e das chaves sai na hora, e a tabela, os artilheiros e os destaques se atualizam a cada resultado.</p>
+            <p class="mt-6 text-lg text-ink-600 leading-relaxed max-w-xl">Cadastre seu campeonato de futebol, futsal, vôlei de quadra, vôlei de areia, futevôlei, beach tennis, tênis, basquete ou carimba. O sorteio dos grupos e das chaves sai na hora, e a tabela, os artilheiros e os destaques se atualizam a cada resultado.</p>
             <p class="mt-3 text-sm text-ink-500 max-w-xl">Feito para quem organiza e para quem joga: cada atleta acompanha a própria evolução, e cada equipe sobe no ranking a cada campanha.</p>
             <div class="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-2xl">
               <a href="#/novo" class="btn-primary btn-lg justify-between">Criar torneio <span aria-hidden="true">→</span></a>
@@ -277,6 +277,7 @@ const SiteViews = (() => {
     const s = Store.session();
     const who = Store.isRemote() && s ? s.organizer.nome : 'Modo local (dados neste aparelho)';
     view.innerHTML = page('Meus torneios', who, `
+      ${localModeBanner()}
       ${documentBanner()}
       ${trialBanner()}
       ${list.length ? `<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">${list.map((t) => tournamentCard(t, '#/t/' + t.id)).join('')}</div>`
@@ -334,6 +335,14 @@ const SiteViews = (() => {
   }
 
   // Contas criadas antes da exigência do CPF/CNPJ informam o documento uma vez, antes de salvar eventos.
+  // Sem servidor ligado não existem contas: avisa como ligar (config.js › apiUrl).
+  function localModeBanner() {
+    if (Store.isRemote()) return '';
+    return `<div class="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-navy-800">
+      <b>O servidor não está ligado (modo local).</b> Neste modo não há login nem conta de administrador, e os torneios ficam só neste aparelho.
+      Para criar a conta de administrador, cole o endereço que termina em <b>/exec</b> no campo <b>apiUrl</b> do arquivo <b>js/config.js</b>, envie esse arquivo de novo ao GitHub e recarregue o site.</div>`;
+  }
+
   function documentBanner() {
     if (!Store.isRemote()) return '';
     const o = (Store.session() || {}).organizer || {};
