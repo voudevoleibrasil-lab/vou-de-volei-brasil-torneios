@@ -109,7 +109,7 @@ const LiveViews = (() => {
       </div>
       <div class="mt-8 text-center">
         <button class="live-start" data-action="liveStart">▶ Começar a marcar</button>
-        <p class="mt-4 text-sm text-white/70 text-center max-w-md mx-auto">Placar e estatísticas são salvos a cada toque e aparecem ao vivo na página pública do torneio. O jogo só entra na tabela quando você encerrar.</p>
+        <p class="mt-4 text-sm text-white/70 text-center max-w-md mx-auto">Placar e estatísticas são salvos a cada toque e aparecem ao vivo na página pública do evento. O jogo só entra na tabela quando você encerrar.</p>
       </div>`;
   }
 
@@ -289,7 +289,7 @@ const LiveViews = (() => {
     const st = L.state(t, m);
     const go = () => { if (L.nextSet(t, m)) { save(t); UI.toast('Set ' + (m.live.set + 1) + ' começou.', 'ok'); } };
     if (st.setOver) go();
-    else UI.confirmBox(`Fechar o set ${st.index + 1} com ${st.points[0]} x ${st.points[1]}? O placar ainda não chegou ao fim pela regra do torneio.`, go, 'Fechar set');
+    else UI.confirmBox(`Fechar o set ${st.index + 1} com ${st.points[0]} x ${st.points[1]}? O placar ainda não chegou ao fim pela regra do evento.`, go, 'Fechar set');
   }
 
   // Encerrar: abre a confirmação do jogo (placar, W.O., destaque e quem jogou) já preenchida.

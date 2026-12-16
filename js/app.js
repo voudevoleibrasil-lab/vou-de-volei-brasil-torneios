@@ -132,6 +132,7 @@
     reportShare: () => TournamentViews.reportShare(),
     flyerPdf: () => TournamentViews.flyerPdf(),
     flyerShare: () => TournamentViews.flyerShare(),
+    makePublic: () => TournamentViews.makePublic(),
     addStaffRow: () => TournamentViews.addStaffRow(),
     certOne: (arg) => CertViews.generateOne(arg),
     certGroup: (arg) => CertViews.generateGroup(arg),
@@ -242,6 +243,8 @@
     setPreset: (el) => TournamentViews.setPreset(el),
     customPointsToggle: (el) => TournamentViews.customPointsToggle(el),
     regToggle: (el) => TournamentViews.regToggle(el),
+    eventTypeChanged: (el) => TournamentViews.eventTypeChanged(el),
+    refereeToggle: (el) => TournamentViews.refereeToggle(el),
     pickFile: (el) => TournamentViews.pickFile(el),
     addPhotos: (el) => MediaViews.addPhotos(el),
     addPlatformPhotos: (el) => MediaViews.addPlatformPhotos(el),
@@ -251,7 +254,7 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        try { const n = Store.importJson(reader.result); UI.toast(n + ' torneio(s) restaurado(s).', 'ok'); route(); } catch (err) { UI.toast(err.message, 'error'); }
+        try { const n = Store.importJson(reader.result); UI.toast(n + ' evento(s) restaurado(s).', 'ok'); route(); } catch (err) { UI.toast(err.message, 'error'); }
       };
       reader.readAsText(file);
     }

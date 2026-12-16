@@ -158,7 +158,7 @@ function writeRow(key, row, rowNumber) {
 
 function splitJson(text, max) {
   const parts = Math.ceil(text.length / CHUNK_SIZE) || 1;
-  if (parts > max) throw apiError('Este torneio ficou grande demais para guardar. Fale com a administração.', 'TOO_LARGE');
+  if (parts > max) throw apiError('Este evento ficou grande demais para guardar. Fale com a administração.', 'TOO_LARGE');
   const out = { partes: parts };
   for (let i = 0; i < max; i++) out['json' + (i + 1)] = i < parts ? text.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE) : '';
   return out;
@@ -453,8 +453,8 @@ function ownersById() {
 // ------------------------------------------------------------------ torneios
 
 function validTournament(t) {
-  if (!t || typeof t !== 'object') throw apiError('Torneio inválido.');
-  if (!/^[\w-]{3,60}$/.test(String(t.id || ''))) throw apiError('Código do torneio inválido.');
+  if (!t || typeof t !== 'object') throw apiError('Evento inválido.');
+  if (!/^[\w-]{3,60}$/.test(String(t.id || ''))) throw apiError('Código do evento inválido.');
   if (!PricingEngine.SPORT_KIND[t.sport]) throw apiError('Esporte inválido.');
   t.name = String(t.name || '').slice(0, 140);
   return t;
@@ -466,7 +466,7 @@ function saveTournament(user, t) {
   return withLock(function () {
     const rows = readRows('tournaments');
     const existing = rows.filter(function (r) { return r.id === t.id; })[0];
-    if (existing && existing.ownerId !== user.id) throw apiError('Este torneio pertence a outra conta.', 'FORBIDDEN');
+    if (existing && existing.ownerId !== user.id) throw apiError('Este evento pertence a outra conta.', 'FORBIDDEN');
     // Quem decide se o evento pode ser grátis é o servidor, pela conta, e não o que veio do app.
     if (String(user.semGratis) === 'sim') t.noFree = true; else delete t.noFree;
     const quote = PricingEngine.quote(t, getPricing());
@@ -487,7 +487,7 @@ function deleteTournament(user, id) {
   return withLock(function () {
     const row = readRows('tournaments').filter(function (r) { return r.id === id; })[0];
     if (!row) return { ok: true };
-    if (row.ownerId !== user.id && !hasPermission(user, 'eventos')) throw apiError('Este torneio pertence a outra conta.', 'FORBIDDEN');
+    if (row.ownerId !== user.id && !hasPermission(user, 'eventos')) throw apiError('Este evento pertence a outra conta.', 'FORBIDDEN');
     sheet('tournaments').deleteRow(row._row);
     // LGPD: apaga também as inscrições recebidas pelo app (de baixo para cima, para não trocar as linhas).
     readRows('registrations').filter(function (r) { return r.torneioId === id; }).reverse()
@@ -540,7 +540,7 @@ function publicTournaments(full) {
     if (full) { out.push(t); return; }
     const photos = (t.media || []).filter(function (m) { return m.type === 'photo'; }).slice(-8)
       .map(function (m) { return { url: m.url, caption: m.caption || '', addedAt: m.addedAt || '' }; });
-    out.push({ id: t.id, name: t.name, sport: t.sport, formation: t.formation, teamSize: t.teamSize, category: t.category, format: t.format, status: t.status, startDate: t.startDate, location: t.location,
+    out.push({ id: t.id, name: t.name, eventType: t.eventType || '', eventTypeOther: t.eventTypeOther || '', sport: t.sport, formation: t.formation, teamSize: t.teamSize, category: t.category, format: t.format, status: t.status, startDate: t.startDate, location: t.location,
       banner: t.banner ? { url: t.banner.url } : null, logo: t.logo ? { url: t.logo.url } : null, photos: photos,
       teams: (t.teams || []).map(function (tm) { return { id: tm.id, name: tm.name }; }),
       summary: t.summary || null });
@@ -551,8 +551,8 @@ function publicTournaments(full) {
 function publicGet(id) {
   const row = readRows('tournaments').filter(function (r) { return r.id === id; })[0];
   const t = row && withBilling(row);
-  if (!t || !(row.publico === true || row.publico === 'TRUE')) throw apiError('Este torneio não está publicado.', 'NOT_FOUND');
-  if (!isReleased(t.billing)) throw apiError('Este torneio ainda não foi liberado pela organização.', 'NOT_RELEASED');
+  if (!t || !(row.publico === true || row.publico === 'TRUE')) throw apiError('Este evento não está publicado.', 'NOT_FOUND');
+  if (!isReleased(t.billing)) throw apiError('Este evento ainda não foi liberado pela organização.', 'NOT_RELEASED');
   if (t.registration && t.registration.enabled) {
     if (Number(getPricing().appRegEnabled)) t.registration.taken = activeRegistrations(id).length;
     else t.registration = { enabled: false };
@@ -579,7 +579,7 @@ function adminList(admin) {
 function adminGet(admin, id) {
   const row = readRows('tournaments').filter(function (r) { return r.id === id; })[0];
   const t = row && withBilling(row);
-  if (!t) throw apiError('Torneio não encontrado.', 'NOT_FOUND');
+  if (!t) throw apiError('Evento não encontrado.', 'NOT_FOUND');
   return { ok: true, tournament: t };
 }
 
@@ -587,7 +587,7 @@ function adminSetBilling(admin, id, status) {
   if (['pago', 'isento', 'pendente'].indexOf(status) < 0) throw apiError('Situação inválida.');
   return withLock(function () {
     const row = readRows('tournaments').filter(function (r) { return r.id === id; })[0];
-    if (!row) throw apiError('Torneio não encontrado.', 'NOT_FOUND');
+    if (!row) throw apiError('Evento não encontrado.', 'NOT_FOUND');
     const t = joinJson(row);
     const quote = t ? PricingEngine.quote(t, getPricing()) : { total: Number(row.valor) || 0 };
     row.pagamento = status;
@@ -684,7 +684,7 @@ function upload(user, body) {
   const tid = String(body.tournamentId || '');
   if (tid) {
     const row = readRows('tournaments').filter(function (r) { return r.id === tid; })[0];
-    if (row && row.ownerId !== user.id && !hasPermission(user, 'eventos')) throw apiError('Este torneio pertence a outra conta.', 'FORBIDDEN');
+    if (row && row.ownerId !== user.id && !hasPermission(user, 'eventos')) throw apiError('Este evento pertence a outra conta.', 'FORBIDDEN');
   }
   const dataUrl = String(body.dataUrl || '');
   const mime = (dataUrl.match(/^data:([^;,]+)/) || [])[1] || '';
@@ -720,7 +720,7 @@ function todayLocal() {
 
 function registrationCheck(t, tid) {
   const reg = t.registration || {};
-  if (!Number(getPricing().appRegEnabled) || !t.billing || !t.billing.premium || !reg.enabled) throw apiError('Este torneio não recebe inscrições pelo app.', 'CLOSED');
+  if (!Number(getPricing().appRegEnabled) || !t.billing || !t.billing.premium || !reg.enabled) throw apiError('Este evento não recebe inscrições pelo app.', 'CLOSED');
   if (reg.deadline && todayLocal() > String(reg.deadline)) throw apiError('As inscrições pelo app já terminaram.', 'CLOSED');
   const active = activeRegistrations(tid);
   const max = Number(reg.maxTeams) || 0;
@@ -733,7 +733,7 @@ function publicRegister(body) {
   const cache = CacheService.getScriptCache();
   const key = 'regrate_' + tid;
   const count = Number(cache.get(key) || 0);
-  if (count >= 30) throw apiError('Muitas inscrições seguidas neste torneio. Tente de novo em alguns minutos.', 'RATE');
+  if (count >= 30) throw apiError('Muitas inscrições seguidas neste evento. Tente de novo em alguns minutos.', 'RATE');
   cache.put(key, String(count + 1), 600);
 
   const clean = function (v, n) { return String(v || '').trim().slice(0, n); };
@@ -750,7 +750,7 @@ function publicRegister(body) {
 
   const row = readRows('tournaments').filter(function (r) { return r.id === tid; })[0];
   const t = row && withBilling(row);
-  if (!t || !(row.publico === true || row.publico === 'TRUE') || !isReleased(t.billing)) throw apiError('Este torneio não está publicado.', 'NOT_FOUND');
+  if (!t || !(row.publico === true || row.publico === 'TRUE') || !isReleased(t.billing)) throw apiError('Este evento não está publicado.', 'NOT_FOUND');
   const before = registrationCheck(t, tid);
   if (before.some(function (r) { return normName(r.equipe) === normName(team); })) throw apiError('Já existe uma inscrição com este nome de equipe.', 'DUPLICATE');
 
@@ -789,8 +789,8 @@ function publicRegister(body) {
 
 function ownTournament(user, tid) {
   const row = readRows('tournaments').filter(function (r) { return r.id === tid; })[0];
-  if (!row) throw apiError('Torneio não encontrado.', 'NOT_FOUND');
-  if (row.ownerId !== user.id && !hasPermission(user, 'eventos') && !hasPermission(user, 'repasses')) throw apiError('Este torneio pertence a outra conta.', 'FORBIDDEN');
+  if (!row) throw apiError('Evento não encontrado.', 'NOT_FOUND');
+  if (row.ownerId !== user.id && !hasPermission(user, 'eventos') && !hasPermission(user, 'repasses')) throw apiError('Este evento pertence a outra conta.', 'FORBIDDEN');
   return row;
 }
 
@@ -898,7 +898,7 @@ function adminPayout(admin, body) {
   return withLock(function () {
     const row = readRows('tournaments').filter(function (r) { return r.id === tid; })[0];
     const t = row && joinJson(row);
-    if (!t) throw apiError('Torneio não encontrado.', 'NOT_FOUND');
+    if (!t) throw apiError('Evento não encontrado.', 'NOT_FOUND');
     const s = settlementFor(row, t, ownersById(), readRows('registrations'), readRows('payouts'));
     const value = Math.round((body.valor === undefined || body.valor === '' ? s.liquido : Number(body.valor)) * 100) / 100;
     if (isNaN(value) || value < 0) throw apiError('Valor inválido.');

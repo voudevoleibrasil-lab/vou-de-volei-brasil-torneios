@@ -27,7 +27,7 @@ const Store = (() => {
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
     } catch (e) {
-      UI.toast('O armazenamento do aparelho está cheio. Exporte um backup e apague torneios antigos.', 'error');
+      UI.toast('O armazenamento do aparelho está cheio. Exporte um backup e apague eventos antigos.', 'error');
     }
   }
 
@@ -299,7 +299,7 @@ const Store = (() => {
   async function publicRegister(tid, data) {
     if (isRemote()) return Api.post('publicRegister', Object.assign({ tournamentId: tid }, data));
     const t = get(tid);
-    if (!t || !t.public) throw new Error('Este torneio não está publicado.');
+    if (!t || !t.public) throw new Error('Este evento não está publicado.');
     const st = RegViews.status(localPublic(t));
     if (!st.open) throw new Error(st.reason);
     const active = (t.registrations || []).filter((r) => r.status !== 'recusada');

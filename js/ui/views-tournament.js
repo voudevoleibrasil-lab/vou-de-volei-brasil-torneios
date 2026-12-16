@@ -17,7 +17,7 @@ const TournamentViews = (() => {
     const sets = s.sets || {};
     const f = (s.formations || [])[0];
     return {
-      id: E.uid('t'), name: '', sport: s.id, formation: f ? f.id : '', teamSize: f ? f.size : 0, category: 'Livre', gender: '', ageGroup: '', format: 'grupos', status: 'rascunho', public: false,
+      id: E.uid('t'), name: '', sport: s.id, formation: f ? f.id : '', teamSize: f ? f.size : 0, category: 'Livre', gender: '', ageGroup: '', format: 'grupos', status: 'rascunho', public: true, eventType: '', eventTypeOther: '',
       settings: { turns: 1, groupCount: 2, qualifiersPerGroup: 2, thirdPlace: true, seeding: 'cabecas', bestOf: sets.bestOf || '', pointsPerSet: sets.pointsPerSet || '', tieBreakPoints: sets.tieBreakPoints || '', superTieBreak: false, matchDuration: '', customPoints: false, winPts: '', drawPts: '', lossPts: '' },
       location: '', mapsUrl: '', startDate: '', endDate: '', description: '', entryFee: '', contact: '',
       logo: null, banner: null, regulation: null,
@@ -52,7 +52,7 @@ const TournamentViews = (() => {
     const opts = (list, current, empty) => `<option value="">${empty}</option>` + list.map((x) => `<option ${x === current ? 'selected' : ''}>${esc(x)}</option>`).join('');
     return `<label class="field"><span>Naipe</span><select name="gender" class="input">${opts(SportsRules.GENDERS, c.gender, 'Livre (sem naipe)')}</select></label>
       <label class="field"><span>Categoria de idade</span><select name="ageGroup" class="input">${opts(SportsRules.AGE_GROUPS, c.ageGroup, 'Livre (sem idade)')}</select></label>
-      <p class="sm:col-span-2 -mt-1 mb-2 text-[11px] text-ink-400">A idade é conferida pela data de nascimento, com a idade que o atleta completa no ano do torneio: Sub-15 vai até 14 anos; Master 40+ é de 40 anos em diante. Para várias categorias no mesmo evento, crie um torneio para cada uma.</p>`;
+      <p class="sm:col-span-2 -mt-1 mb-2 text-[11px] text-ink-400">A idade é conferida pela data de nascimento, com a idade que o atleta completa no ano do evento: Sub-15 vai até 14 anos; Master 40+ é de 40 anos em diante. Para várias categorias no mesmo evento, crie um evento para cada uma.</p>`;
   }
 
   function formationOptions(s, current) {
@@ -73,6 +73,11 @@ const TournamentViews = (() => {
     if (!Store.isLogged()) { location.hash = '#/entrar'; return; }
     const params = new URLSearchParams(query || '');
     const editing = id ? Store.get(id) : null;
+    if (id && !editing) { view.innerHTML = SiteViews.page('Editar evento', '', UI.empty('Evento não encontrado', 'Ele pode ter sido apagado.', '<a href="#/painel" class="btn-primary">Meus eventos</a>')); return; }
+    if (editing && isClosed(editing)) {
+      view.innerHTML = SiteViews.page('Editar evento', editing.name, UI.empty('Este evento já terminou', 'Eventos encerrados não podem mais ser editados, para o resultado, o relatório e os certificados ficarem como foram.', `<a href="#/t/${esc(editing.id)}" class="btn-primary">Voltar ao evento</a>`));
+      return;
+    }
     const t = editing || defaults(params.get('esporte') || 'futebol');
     const s = UI.sportOf(t);
     const st = t.settings || {};
@@ -80,7 +85,7 @@ const TournamentViews = (() => {
     const rg = t.registration || {};
     const locked = editing && (t.matches || []).length;
     const pr = Store.pricing();
-    view.innerHTML = SiteViews.page(editing ? 'Editar torneio' : 'Criar torneio', editing ? t.name : 'Comece pelo esporte. Tudo pode ser ajustado depois.', `
+    view.innerHTML = SiteViews.page(editing ? 'Editar evento' : 'Criar evento', editing ? t.name : 'Comece pelo esporte. Tudo pode ser ajustado depois.', `
       <form class="grid lg:grid-cols-3 gap-4" data-form="tournament" data-id="${editing ? esc(t.id) : ''}" data-tid="${esc(t.id)}">
         <div class="lg:col-span-2 space-y-4">
           <div class="card p-6">
@@ -98,7 +103,8 @@ const TournamentViews = (() => {
           <div class="card p-6">
             <p class="eyebrow">2. Dados do evento</p>
             <div class="mt-3 grid sm:grid-cols-2 gap-x-4">
-              <label class="field sm:col-span-2"><span>Nome do torneio</span><input name="name" required value="${esc(t.name)}" class="input" placeholder="Ex.: Copa de Verão 2027" /></label>
+              ${eventTypeFields(t)}
+              <label class="field sm:col-span-2"><span>Nome do evento</span><input name="name" required value="${esc(t.name)}" class="input" placeholder="Ex.: Copa de Verão 2027" /></label>
               ${categoryFields(t)}
               <label class="field"><span>Local (nome)</span><input name="location" value="${esc(t.location)}" class="input" placeholder="Arena, quadra, cidade" /></label>
               <label class="field sm:col-span-2"><span>Link do Google Maps</span><input name="mapsUrl" type="url" inputmode="url" value="${esc(t.mapsUrl || '')}" class="input" placeholder="Cole aqui o link de compartilhar do Google Maps" /></label>
@@ -106,6 +112,10 @@ const TournamentViews = (() => {
               <label class="field"><span>Fim</span><input name="endDate" type="date" value="${esc(t.endDate)}" class="input" /></label>
               <label class="field sm:col-span-2"><span>Informações do evento</span><textarea name="description" rows="3" class="input" placeholder="Premiação, horários, uniforme, observações...">${esc(t.description)}</textarea></label>
             </div>
+            <label class="mt-1 flex items-start gap-3 rounded-2xl border border-slate-200 p-4">
+              <input type="checkbox" name="public" ${t.public ? 'checked' : ''} class="w-5 h-5 mt-0.5 accent-brand-600" />
+              <span><b class="text-navy-800">Mostrar na lista pública de eventos</b><span class="block text-xs text-ink-500">O evento aparece em Eventos esportivos (próximos e passados) e qualquer pessoa abre pelo link. Com o servidor ligado, ele entra na lista durante o teste grátis ou depois do pagamento.</span></span>
+            </label>
           </div>
           <div class="card p-6">
             <p class="eyebrow">3. Logo, banner e regulamento</p>
@@ -268,19 +278,52 @@ const TournamentViews = (() => {
     if (preview) preview.innerHTML = '<span class="text-xs text-ink-400">Nenhum arquivo</span>';
   }
 
-  // Taxa de arbitragem no cadastro do torneio. Os árbitros em si são cadastrados na aba Árbitros.
+  // Tipo do evento esportivo (Campeonato, Torneio, Liga...). "Outro" abre um campo para escrever.
+  function eventTypeFields(t) {
+    const types = E.EVENT_TYPES;
+    return `<label class="field"><span>Tipo de evento</span><select name="eventType" required class="input" data-change="eventTypeChanged">
+        <option value="">Escolha...</option>${Object.keys(types).map((k) => `<option value="${k}" ${t.eventType === k ? 'selected' : ''}>${esc(types[k].label)}</option>`).join('')}</select></label>
+      <label class="field ${t.eventType === 'outro' ? '' : 'hidden'}" id="event-type-other"><span>Qual tipo?</span><input name="eventTypeOther" maxlength="40" value="${esc(t.eventTypeOther || '')}" class="input" placeholder="Ex.: Desafio, Encontro, Copa Kids" /></label>`;
+  }
+
+  function eventTypeChanged(select) {
+    const box = document.getElementById('event-type-other');
+    if (box) box.classList.toggle('hidden', select.value !== 'outro');
+  }
+
+  /*
+   * Arbitragem no cadastro do evento. Responder se vai ter arbitragem é obrigatório para salvar;
+   * a taxa só aparece com "Sim". Os árbitros em si são cadastrados depois, na aba Árbitros.
+   */
   function refereeFeeFields(t) {
     const rf = t.refereeFee || {};
     const payers = E.REFEREE_FEE_PAYERS;
-    return `<div class="mt-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-      <p class="font-bold text-navy-800">Arbitragem</p>
-      <div class="mt-2 grid sm:grid-cols-2 gap-x-4">
+    const choice = E.refereeChoice(t);
+    const option = (value, label) => `<label class="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 font-semibold text-navy-800 cursor-pointer">
+        <input type="radio" name="hasReferees" value="${value}" required ${choice === value ? 'checked' : ''} class="w-5 h-5 accent-brand-600" data-change="refereeToggle" />${label}</label>`;
+    return `<div class="mt-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4" id="referee-choice">
+      <p class="font-bold text-navy-800">Arbitragem <span class="text-red-600" aria-hidden="true">*</span></p>
+      <p class="mt-1 text-sm text-ink-600">Vai ter arbitragem neste evento? Esta resposta é obrigatória para salvar. Os nomes dos árbitros podem ser cadastrados depois, na aba <b>Árbitros</b>.</p>
+      <div class="mt-3 grid grid-cols-2 gap-2">${option('sim', 'Sim, vai ter')}${option('nao', 'Não vai ter')}</div>
+      <div id="ref-fee-box" class="mt-3 ${choice === 'sim' ? '' : 'hidden'}">
+      <div class="grid sm:grid-cols-2 gap-x-4">
         <label class="field"><span>Taxa de arbitragem por jogo (R$)</span><input name="refFee" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(rf.perMatch || '')}" class="input" placeholder="Ex.: 80,00" /></label>
         <label class="field"><span>Quem paga a arbitragem</span><select name="refFeePaidBy" class="input">${Object.keys(payers).map((k) => `<option value="${k}" ${(rf.paidBy || 'equipes') === k ? 'selected' : ''}>${esc(payers[k])}</option>`).join('')}</select></label>
         <label class="field sm:col-span-2"><span>Observação sobre a arbitragem (opcional)</span><input name="refFeeNote" maxlength="200" value="${esc(rf.note || '')}" class="input" placeholder="Ex.: pagar ao mesário antes do jogo, em dinheiro ou Pix" /></label>
       </div>
-      <p class="text-xs text-ink-500">Deixe a taxa em branco se não houver. O valor não aparece na página pública: ele vai para as equipes no <b>arquivo do evento</b>. Os árbitros, bandeiras e mesários são cadastrados na aba <b>Árbitros</b> do torneio, depois de criar.</p>
+      <p class="text-xs text-ink-500">Deixe a taxa em branco se não houver. O valor não aparece na página pública: ele vai para as equipes no <b>arquivo do evento</b>. Os árbitros, bandeiras e mesários são cadastrados na aba <b>Árbitros</b> do evento, quando você tiver os nomes.</p>
+      </div>
     </div>`;
+  }
+
+  function refereeToggle(input) {
+    const box = document.getElementById('ref-fee-box');
+    if (box) box.classList.toggle('hidden', input.value !== 'sim');
+  }
+
+  // Evento encerrado: todos os jogos terminaram. Não se edita mais.
+  function isClosed(t) {
+    return !!(t && (t.matches || []).length && E.isFinished(t));
   }
 
   function parseItem(v) {
@@ -292,7 +335,16 @@ const TournamentViews = (() => {
     const d = UI.formData(formEl);
     const id = formEl.dataset.id;
     const t = id ? Store.get(id) : defaults(d.sport || 'futebol');
-    if (!d.name) { UI.toast('Dê um nome ao torneio.', 'error'); return; }
+    if (id && isClosed(t)) { UI.toast('Este evento já terminou e não pode mais ser editado.', 'error'); return; }
+    if (!E.EVENT_TYPES[d.eventType]) { UI.toast('Escolha o tipo do evento: campeonato, torneio, liga ou outro.', 'error'); return; }
+    if (d.eventType === 'outro' && !String(d.eventTypeOther || '').trim()) { UI.toast('Escreva qual é o tipo do evento.', 'error'); return; }
+    if (d.hasReferees !== 'sim' && d.hasReferees !== 'nao') {
+      UI.toast('Informe se o evento vai ter arbitragem (Sim ou Não). Os nomes dos árbitros podem ficar para depois.', 'error');
+      const box = document.getElementById('referee-choice');
+      if (box && box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (!d.name) { UI.toast('Dê um nome ao evento.', 'error'); return; }
     if (d.mapsUrl && !/^https:\/\//i.test(d.mapsUrl)) { UI.toast('O link do mapa precisa começar com https://', 'error'); return; }
     if (d.regEnabled && !d.pixKey) { UI.toast('Informe a chave Pix em que você quer receber o repasse das inscrições.', 'error'); return; }
     if (d.regEnabled && !(Number(d.regMax) > 0)) { UI.toast('Informe quantas vagas ficam abertas pelo app.', 'error'); return; }
@@ -310,6 +362,10 @@ const TournamentViews = (() => {
     t.category = SportsRules.categoryLabel(t.gender, t.ageGroup);
     ['name', 'location', 'mapsUrl', 'startDate', 'endDate', 'contact', 'description', 'format'].forEach((k) => { if (d[k] !== undefined) t[k] = d[k]; });
     t.entryFee = d.entryFee;
+    t.eventType = d.eventType;
+    t.eventTypeOther = d.eventType === 'outro' ? String(d.eventTypeOther || '').trim().slice(0, 40) : '';
+    t.hasReferees = d.hasReferees === 'sim';
+    t.public = !!d.public;
     t.logo = parseItem(d.logo);
     t.banner = parseItem(d.banner);
     t.regulation = parseItem(d.regulation);
@@ -325,7 +381,7 @@ const TournamentViews = (() => {
       customPoints: !!d.customPoints, winPts: d.winPts, drawPts: d.drawPts, lossPts: d.lossPts
     });
     const refFee = Math.max(0, Number(String(d.refFee || '').replace(',', '.')) || 0);
-    if (refFee) t.refereeFee = { perMatch: refFee, paidBy: E.REFEREE_FEE_PAYERS[d.refFeePaidBy] ? d.refFeePaidBy : 'equipes', note: String(d.refFeeNote || '').trim().slice(0, 200) };
+    if (refFee && t.hasReferees) t.refereeFee = { perMatch: refFee, paidBy: E.REFEREE_FEE_PAYERS[d.refFeePaidBy] ? d.refFeePaidBy : 'equipes', note: String(d.refFeeNote || '').trim().slice(0, 200) };
     else delete t.refereeFee;
     t.referees = t.referees || [];
     t.media = t.media || [];
@@ -356,7 +412,9 @@ const TournamentViews = (() => {
       if (C().athletesCanRequest(t)) archived.push(['certificado', 'Meu certificado']);
       return archived;
     }
-    const tabs = [['resumo', 'Resumo'], ['equipes', UI.sportOf(t).kind === 'dupla' ? 'Duplas' : 'Equipes'], ['jogos', 'Jogos']];
+    const tabs = [['resumo', 'Resumo']];
+    if (mode === 'organizer' && !isClosed(t)) tabs.push(['editar', 'Editar evento']);
+    tabs.push(['equipes', UI.sportOf(t).kind === 'dupla' ? 'Duplas' : 'Equipes'], ['jogos', 'Jogos']);
     if (t.format !== 'mata') tabs.push(['classificacao', 'Classificação']);
     if ((t.matches || []).some((m) => m.stage === 'mata')) tabs.push(['chave', 'Chave']);
     tabs.push(['atletas', 'Atletas'], ['destaques', 'Destaques']);
@@ -381,15 +439,18 @@ const TournamentViews = (() => {
       t = Store.get(id);
     } else {
       if (mode === 'admin' && !Store.can('eventos')) { location.hash = '#/admin'; return; }
-      view.innerHTML = '<p class="max-w-6xl mx-auto px-4 py-10 text-ink-500">Carregando torneio...</p>';
+      view.innerHTML = '<p class="max-w-6xl mx-auto px-4 py-10 text-ink-500">Carregando evento...</p>';
       try { t = mode === 'admin' ? await Store.adminGet(id) : await Store.publicGet(id); } catch (err) {
-        view.innerHTML = SiteViews.page('Torneio', '', UI.empty('Torneio indisponível', err.message));
+        view.innerHTML = SiteViews.page('Evento', '', UI.empty('Evento indisponível', err.message));
         return;
       }
     }
-    if (!t) { view.innerHTML = SiteViews.page('Torneio', '', UI.empty('Torneio não encontrado', 'Ele pode ter sido apagado ou ainda não foi publicado.')); return; }
+    if (!t) { view.innerHTML = SiteViews.page('Evento', '', UI.empty('Evento não encontrado', 'Ele pode ter sido apagado ou ainda não foi publicado.')); return; }
     const tabs = availableTabs(t, mode);
-    const current = tabs.some(([k]) => k === tab) ? tab : 'resumo';
+    if (mode === 'organizer' && tab === 'editar' && !isClosed(t)) { location.hash = '#/editar/' + t.id; return; }
+    const current = tabs.some(([k]) => k === tab && k !== 'editar') ? tab : 'resumo';
+    const tabHref = (k) => (k === 'editar' ? '#/editar/' + t.id : ctx.base + '/' + k);
+    const et = E.eventType(t);
     ctx = { t, mode, readOnly, admin: mode === 'admin', tab: current, base: BASES[mode] + t.id };
     const s = UI.sportOf(t);
     const banner = t.banner && t.banner.url ? Media.img(t.banner.url, 'Banner do evento ' + t.name, 'w-full h-32 sm:h-56 object-cover', 1600) : '';
@@ -402,7 +463,7 @@ const TournamentViews = (() => {
             <div class="flex items-start gap-4 min-w-0">
               <span class="w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-2xl bg-white shadow-card flex items-center justify-center text-3xl overflow-hidden">${logo}</span>
               <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-2">${UI.statusChip(t.status)}<span class="chip">${esc(t.category || 'Livre')}</span></div>
+                <div class="flex flex-wrap items-center gap-2">${UI.statusChip(t.status)}${et ? `<span class="chip bg-brand-50 text-brand-700">${esc(et.label)}</span>` : ''}<span class="chip">${esc(t.category || 'Livre')}</span></div>
                 <h1 class="mt-2 font-display text-2xl sm:text-4xl font-extrabold text-navy-800 tracking-tight leading-tight">${esc(t.name)}</h1>
                 <p class="mt-1 text-sm text-ink-500">${esc(s.name)} · ${esc((SportsRules.FORMATS[t.format] || {}).name || '')}${t.startDate ? ' · ' + UI.date(t.startDate) : ''}${t.location ? ' · ' + esc(t.location) : ''}</p>
               </div>
@@ -412,14 +473,14 @@ const TournamentViews = (() => {
               ${flyerButton('btn-outline')}
               ${canReport(t) ? reportButton('btn-outline') : ''}
               <a href="#/admin" class="btn-ghost">Voltar à ADM</a></div>` : `<div class="flex flex-wrap gap-2">
-              <a href="#/editar/${esc(t.id)}" class="btn-outline">Editar</a>
+              ${isClosed(t) ? '' : `<a href="#/editar/${esc(t.id)}" class="btn-outline">Editar evento</a>`}
               <button class="btn-outline" data-action="share">Compartilhar</button>
               ${flyerButton('btn-outline')}
               ${canReport(t) ? reportButton('btn-outline') : ''}
               <button class="btn-ghost text-red-600" data-action="deleteTournament">Excluir</button></div>`}
           </div>
-          <nav class="mt-6 -mb-px flex gap-1 overflow-x-auto no-scrollbar" aria-label="Seções do torneio">
-            ${tabs.map(([k, label]) => `<a href="${ctx.base}/${k}" class="tab-link ${k === current ? 'active' : ''}">${esc(label)}</a>`).join('')}
+          <nav class="mt-6 -mb-px flex gap-1 overflow-x-auto no-scrollbar" aria-label="Seções do evento">
+            ${tabs.map(([k, label]) => `<a href="${tabHref(k)}" class="tab-link ${k === current ? 'active' : ''}${k === 'editar' ? ' tab-edit' : ''}">${k === 'editar' ? '✏️ ' : ''}${esc(label)}</a>`).join('')}
           </nav>
         </div>
       </section>
@@ -551,9 +612,10 @@ const TournamentViews = (() => {
     const champion = places.find((p) => p.place === 1);
     const progress = games.length ? Math.round((done / games.length) * 100) : 0;
     return `
+      ${ctx.mode === 'organizer' ? listingNotice(t) : ''}
       ${champion ? podium(t, places) : ''}
       ${champion && canReport(t) ? `<div class="card p-5 mt-4 flex flex-wrap items-center justify-between gap-3">
-        <p class="text-sm text-ink-600"><b class="text-navy-800">Relatório completo do torneio</b><span class="block text-xs text-ink-500">Campeão, classificação, todos os jogos, melhores jogadores e estatísticas em PDF.</span></p>
+        <p class="text-sm text-ink-600"><b class="text-navy-800">Relatório completo do evento</b><span class="block text-xs text-ink-500">Campeão, classificação, todos os jogos, melhores jogadores e estatísticas em PDF.</span></p>
         ${reportButton('btn-primary')}</div>` : ''}
       <div class="grid lg:grid-cols-3 gap-4 ${champion ? 'mt-4' : ''}">
         <div class="lg:col-span-2 space-y-4">
@@ -578,10 +640,10 @@ const TournamentViews = (() => {
           <div class="card p-5">
             <h2 class="font-display text-lg font-bold text-navy-800">Regras de ${esc(s.name)}</h2>
             <p class="mt-2 text-sm text-ink-600">${esc(s.rulesNote)}</p>
-            ${s.scoring === 'sets' ? `<p class="mt-2 text-sm text-ink-600">Neste torneio: melhor de ${E.setRules(t).bestOf}${E.setRules(t).pointsPerSet ? `, sets de ${E.setRules(t).pointsPerSet} ${esc(E.setRules(t).unit)}` : ''}${E.setRules(t).bestOf > 1 && E.setRules(t).tieBreakPoints ? `, desempate de ${E.setRules(t).tieBreakPoints}` : ''}${E.setRules(t).superTieBreak ? ', set decisivo no super tie-break de 10' : ''}.</p>` : ''}
+            ${s.scoring === 'sets' ? `<p class="mt-2 text-sm text-ink-600">Neste evento: melhor de ${E.setRules(t).bestOf}${E.setRules(t).pointsPerSet ? `, sets de ${E.setRules(t).pointsPerSet} ${esc(E.setRules(t).unit)}` : ''}${E.setRules(t).bestOf > 1 && E.setRules(t).tieBreakPoints ? `, desempate de ${E.setRules(t).tieBreakPoints}` : ''}${E.setRules(t).superTieBreak ? ', set decisivo no super tie-break de 10' : ''}.</p>` : ''}
             ${(t.settings || {}).matchDuration ? `<p class="mt-2 text-sm text-ink-600">Tempo de jogo: ${esc(t.settings.matchDuration)}.</p>` : ''}
             ${E.customPoints(t) ? `<p class="mt-2 text-sm text-ink-600">Pontos na tabela: vitória ${num(E.customPoints(t).win)}, empate ${num(E.customPoints(t).draw)}, derrota ${num(E.customPoints(t).loss)}.</p>` : ''}
-            <p class="mt-3 text-xs font-bold uppercase tracking-wide text-brand-600">Destaques do torneio</p>
+            <p class="mt-3 text-xs font-bold uppercase tracking-wide text-brand-600">Destaques do evento</p>
             <ul class="mt-1 text-sm text-ink-600 space-y-1">${['⭐ ' + (s.mvpAward || 'Craque do campeonato'), '📈 Melhor desempenho geral'].concat(s.awards.map((a) => a.icon + ' ' + a.label)).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
           </div>
           ${responsibleCard(t, s)}
@@ -590,6 +652,32 @@ const TournamentViews = (() => {
   }
 
   // Página pública de um torneio que já acabou: só o resultado principal, como no histórico.
+  /*
+   * Aviso para o organizador quando o evento não aparece na lista pública (Eventos esportivos):
+   * marcado como privado, ou, com o servidor ligado, aguardando o pagamento da taxa do evento.
+   */
+  function listingNotice(t) {
+    if (!t.public) {
+      return `<div class="card p-4 mb-4 flex flex-wrap items-center justify-between gap-3 border-sun-200 bg-sun-100/60">
+        <p class="text-sm text-navy-800"><b>Este evento não aparece na lista pública de eventos.</b><span class="block text-xs text-ink-600">Ele está como privado: só abre para quem tem o link. Para aparecer em Próximos e Passados, mostre na lista.</span></p>
+        <button class="btn-primary w-full sm:w-auto" data-action="makePublic">Mostrar na lista</button></div>`;
+    }
+    if (Store.isRemote() && !billingInfo(t).released) {
+      return `<div class="card p-4 mb-4 flex flex-wrap items-center justify-between gap-3 border-sun-200 bg-sun-100/60">
+        <p class="text-sm text-navy-800"><b>O evento entra na lista pública depois do pagamento.</b><span class="block text-xs text-ink-600">Ele já está marcado para aparecer em Próximos e Passados. A liberação acontece com o pagamento da taxa do evento.</span></p>
+        <a href="${esc(ctx.base)}/cobranca" class="btn-primary w-full sm:w-auto">Ver cobrança</a></div>`;
+    }
+    return '';
+  }
+
+  function makePublic() {
+    if (!ctx || ctx.mode !== 'organizer') return;
+    ctx.t.public = true;
+    Store.save(ctx.t);
+    refresh();
+    UI.toast('Pronto: o evento aparece na lista pública de eventos.', 'ok');
+  }
+
   function archivedResumo(t) {
     const sum = t.summary || E.publicSummary(t);
     return `
@@ -597,7 +685,7 @@ const TournamentViews = (() => {
       <div class="grid lg:grid-cols-3 gap-4 mt-4">
         <div class="lg:col-span-2 space-y-4">
           <div class="card p-5"><h2 class="font-display text-lg font-bold text-navy-800">Melhores atletas e destaques</h2>
-            ${sum ? SiteViews.summaryBlocks(Object.assign({}, sum, { podium: [] }), false) : '<p class="mt-2 text-sm text-ink-500">Sem estatísticas lançadas neste torneio.</p>'}</div>
+            ${sum ? SiteViews.summaryBlocks(Object.assign({}, sum, { podium: [] }), false) : '<p class="mt-2 text-sm text-ink-500">Sem estatísticas lançadas neste evento.</p>'}</div>
           ${eventInfo(t)}
         </div>
         <div class="space-y-4">${responsibleCard(t, UI.sportOf(t))}</div>
@@ -787,7 +875,7 @@ const TournamentViews = (() => {
 
   function removeTeam(id) {
     const t = ctx.t;
-    UI.confirmBox('Remover esta equipe do torneio?', () => {
+    UI.confirmBox('Remover esta equipe do evento?', () => {
       t.teams = t.teams.filter((x) => x.id !== id);
       commit(t);
       UI.closeModal();
@@ -1051,7 +1139,7 @@ const TournamentViews = (() => {
       score = { sets };
       const warnings = m.wo ? [] : E.validateSets(t, sets);
       if (warnings.length && !formEl.dataset.confirmed) {
-        document.getElementById('match-warnings').innerHTML = `<div class="rounded-xl bg-sun-100 px-4 py-3 text-sm text-navy-800"><b>Confira o placar:</b><ul class="list-disc pl-5 mt-1">${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul><p class="mt-1">Se estiver certo (regra combinada no torneio), toque em Salvar resultado de novo.</p></div>`;
+        document.getElementById('match-warnings').innerHTML = `<div class="rounded-xl bg-sun-100 px-4 py-3 text-sm text-navy-800"><b>Confira o placar:</b><ul class="list-disc pl-5 mt-1">${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul><p class="mt-1">Se estiver certo (regra combinada no evento), toque em Salvar resultado de novo.</p></div>`;
         formEl.dataset.confirmed = '1';
         return;
       }
@@ -1213,10 +1301,10 @@ const TournamentViews = (() => {
         <div class="stat-box"><span class="stat-value">${num(e.indexPerGame)}</span><span class="stat-label">Índice por jogo</span></div>
         ${stats.map((st) => `<div class="stat-box"><span class="stat-value">${num(e.stats[st.key] || 0)}</span><span class="stat-label">${esc(st.label)}</span></div>`).join('')}
       </div>
-      <h4 class="mt-5 text-sm font-bold text-navy-800">Evolução no torneio</h4>
+      <h4 class="mt-5 text-sm font-bold text-navy-800">Evolução no evento</h4>
       <div class="mt-2">${UI.sparkline(e.timeline.map((x) => x.index))}</div>
       <p class="text-xs text-ink-400">${e.timeline.map((x, i) => `J${i + 1}: ${esc(x.roundName)}${x.mvp ? ' ⭐' : ''}`).join(' · ')}</p>
-      ${!ctx.readOnly && e.player.athleteId ? `<a href="#/atleta/${esc(e.player.athleteId)}" class="btn-outline mt-5 w-full" data-action="closeModal">Ficha completa (todos os torneios)</a>` : ''}`, { noFocus: true });
+      ${!ctx.readOnly && e.player.athleteId ? `<a href="#/atleta/${esc(e.player.athleteId)}" class="btn-outline mt-5 w-full" data-action="closeModal">Ficha completa (todos os eventos)</a>` : ''}`, { noFocus: true });
   }
 
   // ------------------------------------------------------------------ aba destaques
@@ -1263,7 +1351,7 @@ const TournamentViews = (() => {
     const word = q.kind === 'dupla' ? 'atletas' : 'equipes';
     const teamsCount = Math.max(1, (t.teams || []).length);
     const entry = Number((t.registration || {}).fee || t.entryFee) || 0;
-    const wa = APP_CONFIG.billingContactWhatsapp && Platform.showsPayments() ? `https://wa.me/${APP_CONFIG.billingContactWhatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Olá! Quero liberar o torneio "${t.name}" (${q.count} ${q.label}). Valor: ${money(due)}. Código: ${t.id}`)}` : '';
+    const wa = APP_CONFIG.billingContactWhatsapp && Platform.showsPayments() ? `https://wa.me/${APP_CONFIG.billingContactWhatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Olá! Quero liberar o evento "${t.name}" (${q.count} ${q.label}). Valor: ${money(due)}. Código: ${t.id}`)}` : '';
     const status = released
       ? (q.free ? 'Evento gratuito: recursos básicos liberados (tabela, sorteio, resultados e destaques).'
         : b.status === 'isento' ? 'Evento isento pela administração: tudo liberado.'
@@ -1289,7 +1377,7 @@ const TournamentViews = (() => {
         ${feePix(t, due) ? `<div class="mt-6 border-t border-slate-100 pt-4 grid sm:grid-cols-[200px,1fr] gap-4 items-start">
           <div id="fee-qr" class="bg-white rounded-xl p-2 w-[216px]"></div>
           <div><p class="font-semibold text-navy-800">Pague ${money(due)} por Pix</p>
-            <p class="text-xs text-ink-500 mt-1">Chave da plataforma: ${esc(Store.pricing().adminPixKey)}. Depois de pagar, envie o comprovante à administração para liberar o torneio.</p>
+            <p class="text-xs text-ink-500 mt-1">Chave da plataforma: ${esc(Store.pricing().adminPixKey)}. Depois de pagar, envie o comprovante à administração para liberar o evento.</p>
             <textarea id="fee-pix" readonly rows="3" class="input text-xs font-mono mt-2">${esc(feePix(t, due))}</textarea>
             <button type="button" class="btn-outline mt-2" data-action="copyFeePix">Copiar código Pix</button></div>
         </div>` : ''}
@@ -1325,7 +1413,7 @@ const TournamentViews = (() => {
 
   // ------------------------------------------------------------------ arquivo do evento (cartaz para as equipes)
 
-  let offerFlyerFor = null; // id do torneio recém-criado, para oferecer o arquivo uma vez
+  let offerFlyerFor = null; // id do evento recém-criado, para oferecer o arquivo uma vez
   let lastFlyer = null;     // { url, file, name, title }
 
   function flyerButton(cls) {
@@ -1334,13 +1422,13 @@ const TournamentViews = (() => {
 
   // Logo depois de criar o torneio: um convite curto, com o botão grande para o celular.
   function offerFlyer() {
-    UI.modal('Torneio criado', `
+    UI.modal('Evento criado', `
       <p class="text-sm text-ink-600">Quer gerar agora o <b>arquivo do evento</b> para mandar às equipes? É um cartaz em PDF com data, local, inscrição, quem paga a arbitragem e o aviso de levar documento oficial com foto.</p>
       <div class="mt-4 grid gap-2 sm:flex">
         <button class="btn-primary w-full sm:w-auto" data-action="flyerPdf">Gerar o arquivo do evento</button>
         <button class="btn-ghost w-full sm:w-auto" data-action="closeModal">Agora não</button>
       </div>
-      <p class="mt-3 text-xs text-ink-500">Você também encontra o botão <b>Arquivo do evento</b> no alto da página do torneio, quando quiser.</p>`, { noFocus: true });
+      <p class="mt-3 text-xs text-ink-500">Você também encontra o botão <b>Arquivo do evento</b> no alto da página do evento, quando quiser.</p>`, { noFocus: true });
   }
 
   async function flyerPdf() {
@@ -1354,10 +1442,10 @@ const TournamentViews = (() => {
       const title = 'Arquivo do evento – ' + model.name;
       lastFlyer = { url: URL.createObjectURL(blob), file, name: fileName, title };
       const canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
-      const missing = [!t.startDate && 'data', !t.location && 'local', !E.refereeFee(t) && 'taxa de arbitragem'].filter(Boolean);
+      const missing = [!t.startDate && 'data', !t.location && 'local', !E.refereeChoice(t) && 'se vai ter arbitragem'].filter(Boolean);
       UI.modal('Arquivo do evento pronto', `
         <div class="rounded-2xl bg-brand-50 px-4 py-3 text-sm text-navy-800"><b>${esc(fileName)}</b><span class="block text-xs text-ink-500">Cartaz em PDF para as equipes · 1 página</span></div>
-        ${missing.length ? `<p class="mt-3 text-xs rounded-xl bg-sun-100 px-3 py-2 text-navy-800">Faltou informar: ${esc(missing.join(', '))}. Toque em <b>Editar</b> no torneio, complete e gere o arquivo de novo.</p>` : ''}
+        ${missing.length ? `<p class="mt-3 text-xs rounded-xl bg-sun-100 px-3 py-2 text-navy-800">Faltou informar: ${esc(missing.join(', '))}. Toque em <b>Editar evento</b>, complete e gere o arquivo de novo.</p>` : ''}
         <div class="mt-4 grid gap-2 sm:flex sm:flex-wrap">
           ${canShare ? '<button class="btn-primary w-full sm:w-auto" data-action="flyerShare">Enviar (WhatsApp, e-mail...)</button>' : ''}
           <a class="${canShare ? 'btn-outline' : 'btn-primary'} w-full sm:w-auto" href="${esc(lastFlyer.url)}" download="${esc(fileName)}">Baixar PDF</a>
@@ -1410,8 +1498,8 @@ const TournamentViews = (() => {
       const canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
       const pages = doc.internal.getNumberOfPages();
       UI.modal('Relatório em PDF', `
-        <div class="rounded-2xl bg-brand-50 px-4 py-3 text-sm text-navy-800"><b>${esc(model.fileName)}</b><span class="block text-xs text-ink-500">${pages} ${pages === 1 ? 'página' : 'páginas'} · ${model.progress.finished ? 'torneio encerrado' : `parcial: ${model.progress.done} de ${model.progress.total} jogos encerrados`}</span></div>
-        ${model.progress.finished ? '' : '<p class="mt-3 text-xs text-ink-500">O torneio ainda não terminou, então campeão, classificação e prêmios podem mudar. Gere de novo no fim para ter o relatório final.</p>'}
+        <div class="rounded-2xl bg-brand-50 px-4 py-3 text-sm text-navy-800"><b>${esc(model.fileName)}</b><span class="block text-xs text-ink-500">${pages} ${pages === 1 ? 'página' : 'páginas'} · ${model.progress.finished ? 'evento encerrado' : `parcial: ${model.progress.done} de ${model.progress.total} jogos encerrados`}</span></div>
+        ${model.progress.finished ? '' : '<p class="mt-3 text-xs text-ink-500">O evento ainda não terminou, então campeão, classificação e prêmios podem mudar. Gere de novo no fim para ter o relatório final.</p>'}
         <p class="mt-3 text-xs text-ink-500">O relatório não mostra documento, data de nascimento nem foto dos atletas.</p>
         <div class="mt-4 flex flex-wrap gap-2">
           <a class="btn-primary" href="${esc(lastReport.url)}" download="${esc(model.fileName)}">Baixar PDF</a>
@@ -1441,10 +1529,10 @@ const TournamentViews = (() => {
     const { released, due } = billingInfo(t);
     const url = location.origin + location.pathname + '#/p/' + t.id;
     const remote = Store.isRemote();
-    UI.modal('Compartilhar torneio', `
+    UI.modal('Compartilhar evento', `
       <label class="flex items-center gap-3 rounded-2xl border border-slate-200 p-4">
         <input type="checkbox" id="public-toggle" ${t.public ? 'checked' : ''} class="w-5 h-5 accent-brand-600" data-change="togglePublic" />
-        <span><b class="text-navy-800">Torneio público</b><span class="block text-xs text-ink-500">Aparece na lista de torneios e pode ser aberto por qualquer pessoa com o link.</span></span>
+        <span><b class="text-navy-800">Evento público</b><span class="block text-xs text-ink-500">Aparece na lista de eventos e pode ser aberto por qualquer pessoa com o link.</span></span>
       </label>
       ${remote && !released ? `<p class="mt-3 text-sm rounded-xl bg-sun-100 px-4 py-3 text-navy-800">O link público abre para o público depois do pagamento de ${money(due)} (aba Cobrança).</p>` : ''}
       ${!remote ? '<p class="mt-3 text-sm rounded-xl bg-slate-100 px-4 py-3 text-ink-600">Modo local: o link abre só neste aparelho. Para atletas e torcida acompanharem de qualquer celular, ligue o servidor (README).</p>' : ''}
@@ -1458,23 +1546,23 @@ const TournamentViews = (() => {
   function togglePublic(input) {
     ctx.t.public = input.checked;
     Store.save(ctx.t);
-    UI.toast(input.checked ? 'Torneio marcado como público.' : 'Torneio agora é privado.', 'ok');
+    UI.toast(input.checked ? 'Evento marcado como público.' : 'Evento agora é privado.', 'ok');
   }
 
   function deleteTournament() {
     const t = ctx.t;
-    UI.confirmBox(`Excluir o torneio "${t.name}"? Isso apaga equipes, jogos e estatísticas e não tem como desfazer.`, async () => {
+    UI.confirmBox(`Excluir o evento "${t.name}"? Isso apaga equipes, jogos e estatísticas e não tem como desfazer.`, async () => {
       try {
         await Store.remove(t.id);
         location.hash = '#/painel';
-        UI.toast('Torneio excluído.', 'ok');
+        UI.toast('Evento excluído.', 'ok');
       } catch (err) { UI.toast(err.message, 'error'); }
     }, 'Excluir');
   }
 
   return {
     form, sportChanged, setPreset, customPointsToggle, regToggle, pickFile, clearFile, openFile, fileSlot, parseItem, submitForm, show, refresh, teamModal, addPlayerRow, saveTeam, removeTeam, bulkTeamsModal, saveBulkTeams,
-    addStaffRow, draw, redraw, openMatch, openLive, saveMatch, clearMatch, playerCard, copyFeePix, share, togglePublic, deleteTournament, commit, reportPdf, reportShare, flyerPdf, flyerShare,
+    addStaffRow, draw, redraw, openMatch, openLive, saveMatch, clearMatch, playerCard, copyFeePix, share, togglePublic, makePublic, eventTypeChanged, refereeToggle, deleteTournament, commit, reportPdf, reportShare, flyerPdf, flyerShare,
     context: () => ctx
   };
 })();

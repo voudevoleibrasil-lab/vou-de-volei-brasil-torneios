@@ -1,8 +1,9 @@
 /*
  * Direitos: © Antero Consultoria e Registro de Marcas. Todos os direitos reservados.
  *
- * Certificados de participação em PDF: atletas, comissão técnica das equipes e arbitragem
- * (árbitros, assistentes/bandeiras, mesários...). Um certificado por página; vários de uma vez
+ * Certificados em PDF: participação de atletas, comissão técnica das equipes e arbitragem
+ * (árbitros, assistentes/bandeiras, mesários...) e destaque dos melhores atletas do evento,
+ * com os números das estatísticas do relatório. Um certificado por página; vários de uma vez
  * saem num PDF só.
  *
  * Duas camadas, como o relatório:
@@ -22,7 +23,8 @@
   const KINDS = {
     atleta: { label: 'Atletas', one: 'Atleta' },
     comissao: { label: 'Comissão técnica', one: 'Comissão técnica' },
-    arbitragem: { label: 'Arbitragem', one: 'Arbitragem' }
+    arbitragem: { label: 'Arbitragem', one: 'Arbitragem' },
+    destaque: { label: 'Melhores atletas', one: 'Destaque' }
   };
 
   // Funções sugeridas nos cadastros (o organizador pode escrever outra).
@@ -51,6 +53,36 @@
       if (String(r.name || '').trim()) out.push({ key: 'r.' + r.id, kind: 'arbitragem', name: r.name.trim(), role: r.role || 'Arbitragem' });
     });
     return out;
+  }
+
+  /*
+   * Melhores atletas do evento: os vencedores de cada prêmio individual do relatório (craque,
+   * melhor desempenho geral, maior pontuador, artilheiro...), com empate incluído. Só existe
+   * depois que o último jogo termina, para os números não mudarem depois de impressos.
+   */
+  function bestAthletes(t) {
+    if (!(t.matches || []).length || !E.isFinished(t)) return [];
+    const out = [];
+    E.awards(t).forEach((a) => {
+      if (!a.winners.length) return;
+      const top = a.winners[0].value;
+      a.winners.filter((w) => w.value === top).forEach((w) => {
+        const p = w.entry.player;
+        if (!String(p.name || '').trim()) return;
+        out.push({
+          key: 'd.' + a.id + '.' + p.id, kind: 'destaque', name: p.name.trim(), role: a.label,
+          teamId: p.teamId, teamName: p.teamName || '', playerId: p.id,
+          award: { id: a.id, label: a.label, icon: a.icon, unit: String(a.unit || ''), value: w.value }
+        });
+      });
+    });
+    return out;
+  }
+
+  // Número das estatísticas no padrão brasileiro: 12, 8,5.
+  function fmtValue(v) {
+    const n = Number(v) || 0;
+    return Number.isInteger(n) ? String(n) : n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
   }
 
   // Configuração do organizador, com os padrões preenchidos.
@@ -91,6 +123,13 @@
     return ' ' + article + ' ' + label + ' ' + teamName;
   }
 
+  // ", atuando pela equipe X" / ", atuando pelo time X"; em esportes individuais, nada.
+  function byTeam(sport, teamName) {
+    if (!teamName || sport.teamLabel === 'Atleta') return '';
+    const label = String(sport.teamLabel || 'Equipe').toLowerCase();
+    return ', atuando ' + (label === 'time' ? 'pelo' : 'pela') + ' ' + label + ' ' + teamName;
+  }
+
   function teamSubject(sport, teamName) {
     const label = String(sport.teamLabel || 'Equipe').toLowerCase();
     return (label === 'time' ? 'O time ' : 'A ' + label + ' ') + teamName;
@@ -112,22 +151,30 @@
     const category = Rules.categoryLabel(cat.gender, cat.ageGroup);
     const cfg = settings(t);
     const date = when(t);
-    const event = '“' + String(t.name || 'Torneio').trim() + '”';
+    const event = '“' + String(t.name || 'Evento').trim() + '”';
+    const of = E.eventPhrase ? E.eventPhrase(t) : 'do evento esportivo';
     const modality = sport.name + (category ? ' – ' + category : '');
     const held = (date ? ', realizado ' + date : '') + (t.location ? ', em ' + String(t.location).trim() : '');
 
     let body;
-    if (person.kind === 'arbitragem') {
-      body = 'atuou na arbitragem do evento esportivo ' + event + held + ', na modalidade ' + modality + ', na função de ' + lowerFirst(person.role || 'árbitro(a)') + '.';
+    if (person.kind === 'destaque') {
+      const aw = person.award || {};
+      body = 'recebeu o prêmio “' + String(aw.label || person.role || 'Destaque').trim() + '” ' + of + ' ' + event + held + ', na modalidade ' + modality + byTeam(sport, person.teamName) + '.';
+    } else if (person.kind === 'arbitragem') {
+      body = 'atuou na arbitragem ' + of + ' ' + event + held + ', na modalidade ' + modality + ', na função de ' + lowerFirst(person.role || 'árbitro(a)') + '.';
     } else {
       const role = person.kind === 'comissao' ? lowerFirst(person.role || 'membro da comissão técnica') : 'atleta';
-      body = 'participou do evento esportivo ' + event + held + ', na modalidade ' + modality + ', como ' + role + teamPhrase(sport, person.teamName) + '.';
+      body = 'participou ' + of + ' ' + event + held + ', na modalidade ' + modality + ', como ' + role + teamPhrase(sport, person.teamName) + '.';
     }
     if (cfg.workload) body = body.slice(0, -1) + ', com carga horária de ' + cfg.workload + '.';
 
     const achievements = [];
     let place = null;
-    if ((t.matches || []).length && E.isFinished(t)) {
+    if (person.kind === 'destaque') {
+      const aw = person.award || {};
+      const unit = lowerFirst(aw.unit).replace('vez(es)', Number(aw.value) === 1 ? 'vez' : 'vezes');
+      achievements.push('Estatística do evento: ' + fmtValue(aw.value) + ' ' + unit + '.');
+    } else if ((t.matches || []).length && E.isFinished(t)) {
       if (person.teamId) {
         const pl = E.placements(t).find((p) => p.teamId === person.teamId);
         if (pl && PLACE_TEXT[pl.place]) {
@@ -142,8 +189,10 @@
     }
 
     const slugFn = R() ? R().slug : (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const best = person.kind === 'destaque';
     return {
       kind: person.kind,
+      subtitle: best ? 'DE DESTAQUE' : 'DE PARTICIPAÇÃO',
       name: person.name,
       intro: 'Certificamos que',
       body,
@@ -153,7 +202,7 @@
       signRole: cfg.signRole,
       issuedAt: fmtDate(toIsoLocal(now || new Date())),
       event: String(t.name || 'Torneio'),
-      fileName: 'certificado-' + slugFn(person.name) + '-' + slugFn(t.name) + '.pdf'
+      fileName: 'certificado-' + (best ? 'destaque-' + slugFn((person.award || {}).label || 'destaque') + '-' : '') + slugFn(person.name) + '-' + slugFn(t.name) + '.pdf'
     };
   }
 
@@ -236,6 +285,27 @@
     doc.text('LUGAR', x, y + 5.6, { align: 'center' });
   }
 
+  // Selo do certificado de destaque: estrela dourada no lugar da medalha de colocação.
+  function drawStar(doc, C, x, y) {
+    doc.setFillColor.apply(doc, MEDAL[1]);
+    doc.circle(x, y, 13, 'F');
+    doc.setDrawColor.apply(doc, C.white);
+    doc.setLineWidth(0.8);
+    doc.circle(x, y, 10.5);
+    const pts = [];
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? 3.2 : 7.5;
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      pts.push([x + r * Math.cos(a), y + r * Math.sin(a)]);
+    }
+    doc.setFillColor.apply(doc, C.white);
+    for (let i = 0; i < 10; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % 10];
+      doc.triangle(x, y, a[0], a[1], b[0], b[1], 'F');
+    }
+  }
+
   function drawCertificate(doc, m, images) {
     const lib = R();
     const C = lib.COLOR;
@@ -251,7 +321,7 @@
     centered(doc, 'CERTIFICADO', 38 + top);
     doc.setTextColor.apply(doc, C.brand);
     doc.setFontSize(12);
-    centered(doc, T('DE PARTICIPAÇÃO'), 46 + top);
+    centered(doc, T(m.subtitle || 'DE PARTICIPAÇÃO'), 46 + top);
 
     doc.setTextColor.apply(doc, C.ink);
     doc.setFont('helvetica', 'normal');
@@ -281,6 +351,7 @@
     }
 
     if (m.place) drawSeal(doc, C, m.place, 52, 166);
+    else if (m.kind === 'destaque') drawStar(doc, C, 52, 166);
 
     // Assinatura: nome e função de quem responde pelo evento (o organizador assina à mão, se quiser).
     doc.setDrawColor.apply(doc, C.ink);
@@ -320,16 +391,17 @@
     };
     const doc = new pdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape', compress: o.compress !== false });
     const models = list.map((p) => model(t, p, o.now));
-    doc.setProperties({ title: lib.pdfText('Certificado – ' + (t.name || 'Torneio')), subject: 'Certificado de participação', author: 'Antero Consultoria e Registro de Marcas', creator: lib.APP_NAME });
+    const allBest = models.every((m) => m.kind === 'destaque');
+    doc.setProperties({ title: lib.pdfText('Certificado – ' + (t.name || 'Evento')), subject: allBest ? 'Certificado de destaque' : 'Certificado de participação', author: 'Antero Consultoria e Registro de Marcas', creator: lib.APP_NAME });
     models.forEach((m, i) => {
       if (i) doc.addPage('a4', 'landscape');
       drawCertificate(doc, m, images);
     });
-    const fileName = o.fileName || (models.length === 1 ? models[0].fileName : 'certificados-' + lib.slug(t.name) + '.pdf');
+    const fileName = o.fileName || (models.length === 1 ? models[0].fileName : 'certificados-' + (allBest ? 'destaques-' : '') + lib.slug(t.name) + '.pdf');
     return { doc, fileName, count: models.length, models };
   }
 
-  const api = { KINDS, STAFF_ROLES, REFEREE_ROLES, people, settings, athletesCanRequest, model, createPdf };
+  const api = { KINDS, STAFF_ROLES, REFEREE_ROLES, people, bestAthletes, settings, athletesCanRequest, model, createPdf };
   root.TournamentCertificate = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

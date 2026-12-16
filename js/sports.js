@@ -141,7 +141,7 @@
         { id: 'u18', label: 'Set único de 18', bestOf: 1, pointsPerSet: 18, tieBreakPoints: 15 },
         { id: 'md3_15', label: 'Melhor de 3 sets de 15', bestOf: 3, pointsPerSet: 15, tieBreakPoints: 15 }
       ],
-      mvpLabel: 'MVP da partida', mvpAward: 'MVP do torneio',
+      mvpLabel: 'MVP da partida', mvpAward: 'MVP do evento',
       rulesNote: 'Vitória 2 pontos, derrota 1, derrota por W.O. 0. Sets de 21 e tie-break de 15. Desempate: average de pontos e de sets.'
     },
     futevolei: {
@@ -169,7 +169,7 @@
         { id: 'md3_18', label: 'Melhor de 3 sets de 18, tie-break de 15', bestOf: 3, pointsPerSet: 18, tieBreakPoints: 15 },
         { id: 'md3_12', label: 'Melhor de 3 sets de 12', bestOf: 3, pointsPerSet: 12, tieBreakPoints: 12 }
       ],
-      mvpLabel: 'Destaque da partida', mvpAward: 'Destaque do torneio',
+      mvpLabel: 'Destaque da partida', mvpAward: 'Destaque do evento',
       rulesNote: 'Padrão: set único de 18 pontos com 2 de vantagem (ajustável). Vitória 3 pontos, derrota 0. Desempate: average de pontos.'
     },
     beach_tennis: {
@@ -195,7 +195,7 @@
         { id: 'pro8', label: 'Set único de 8 games (pro set)', bestOf: 1, pointsPerSet: 8, tieBreakPoints: 7 },
         { id: 'md3stb', label: 'Melhor de 3 sets de 6, 3º set no super tie-break de 10', bestOf: 3, pointsPerSet: 6, tieBreakPoints: 7, superTieBreak: true }
       ],
-      mvpLabel: 'Destaque da partida', mvpAward: 'Destaque do torneio',
+      mvpLabel: 'Destaque da partida', mvpAward: 'Destaque do evento',
       rulesNote: 'Padrão: set único de 6 games, com tie-break em 6 x 6 (placar 7 x 6). Vitória 3 pontos, derrota 0. Desempate: saldo e average de games.'
     },
     basquete: {
@@ -258,7 +258,7 @@
         { id: 'pro8', label: 'Set único de 8 games (pro set)', bestOf: 1, pointsPerSet: 8, tieBreakPoints: 7 },
         { id: 'set6', label: 'Set único de 6 games', bestOf: 1, pointsPerSet: 6, tieBreakPoints: 7 }
       ],
-      mvpLabel: 'Destaque da partida', mvpAward: 'Destaque do torneio',
+      mvpLabel: 'Destaque da partida', mvpAward: 'Destaque do evento',
       rulesNote: 'Padrão: melhor de 3 sets de 6 games, com tie-break em 6 x 6. O 3º set pode ser um super tie-break de 10 pontos. Vitória 3 pontos, derrota 0. Desempate: saldo de sets e de games.'
     },
     carimba: {

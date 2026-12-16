@@ -16,15 +16,15 @@ const SiteViews = (() => {
       <section class="hero-bg">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-10 sm:pt-16 pb-14 grid lg:grid-cols-2 gap-10 lg:gap-14 items-center">
           <div>
-            <span class="eyebrow-pill">🏆 Seu torneio, bem organizado</span>
+            <span class="eyebrow-pill">🏆 Seu evento, bem organizado</span>
             <h1 class="mt-6 font-display font-extrabold text-[2.6rem] leading-[1.02] sm:text-6xl text-navy-800 tracking-tight">
-              Torneio é festa.<br><span class="text-brand-600">Organizar</span> é jogar mais.
+              Esporte é festa.<br><span class="text-brand-600">Organizar</span> é jogar mais.
             </h1>
             <p class="mt-6 text-lg text-ink-600 leading-relaxed max-w-xl">Cadastre seu campeonato de futebol, futsal, vôlei de quadra, vôlei de areia, futevôlei, beach tennis, tênis, basquete ou carimba. O sorteio dos grupos e das chaves sai na hora, e a tabela, os artilheiros e os destaques se atualizam a cada resultado.</p>
             <p class="mt-3 text-sm text-ink-500 max-w-xl">Feito para quem organiza e para quem joga: cada atleta acompanha a própria evolução, e cada equipe sobe no ranking a cada campanha.</p>
             <div class="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-2xl">
-              <a href="#/novo" class="btn-primary btn-lg justify-between">Criar torneio <span aria-hidden="true">→</span></a>
-              <a href="#/torneios" class="btn-outline btn-lg">Ver torneios</a>
+              <a href="#/novo" class="btn-primary btn-lg justify-between">Criar evento <span aria-hidden="true">→</span></a>
+              <a href="#/torneios" class="btn-outline btn-lg">Ver eventos</a>
               <a href="#/precos" class="btn-outline btn-lg">Planos e preços</a>
             </div>
             <ul class="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-500">
@@ -67,7 +67,7 @@ const SiteViews = (() => {
         <h2 class="section-title">Uma rotina simples para o seu campeonato.</h2>
         <div class="mt-8 grid md:grid-cols-3 gap-4">
           ${[
-            ['01', '📝', 'Crie o torneio', 'Escolha o esporte, a categoria e o formato: pontos corridos, grupos com mata-mata ou mata-mata direto.'],
+            ['01', '📝', 'Crie o evento', 'Escolha o esporte, a categoria e o formato: pontos corridos, grupos com mata-mata ou mata-mata direto.'],
             ['02', '🎲', 'Sorteie e monte a tabela', 'Cadastre as equipes, marque os cabeças de chave e gere grupos, rodadas e chaves com um toque.'],
             ['03', '🏅', 'Lance os resultados', 'Classificação, chaveamento, artilharia, MVP da partida e ranking se atualizam sozinhos.']
           ].map(([n, ic, title, text]) => `
@@ -92,7 +92,7 @@ const SiteViews = (() => {
             ${[
               ['🎲', 'Sorteio inteligente', 'Cabeças de chave separados, grupos equilibrados e chaves com folga automática.'],
               ['⭐', 'Destaques por esporte', 'Artilheiro, cestinha, melhor sacador, maior queimador e o craque ou MVP de cada partida.'],
-              ['📊', 'Ranking das equipes', 'Pontos por colocação e por vitória, somando todos os torneios da categoria.'],
+              ['📊', 'Ranking das equipes', 'Pontos por colocação e por vitória, somando todos os eventos da categoria.'],
               ['📈', 'Evolução do atleta', 'Ficha individual com estatísticas e o desempenho jogo a jogo.']
             ].map(([ic, title, text]) => `
               <div class="rounded-2xl bg-white/5 border border-white/10 p-5">
@@ -117,8 +117,8 @@ const SiteViews = (() => {
    * A escolha fica no endereço (#/torneios?ver=proximos|passados) para poder ser compartilhada.
    */
   const PUBLIC_VIEWS = Object.freeze({
-    proximos: { label: 'Próximos', icon: '📅', title: 'Próximos e em andamento', text: 'Torneios que estão acontecendo ou vão começar: data, local, modalidade e equipes.' },
-    passados: { label: 'Passados', icon: '🏆', title: 'Torneios realizados', text: 'Campeão, vice, 3º lugar, melhores atletas e destaques de cada modalidade.' }
+    proximos: { label: 'Próximos', icon: '📅', title: 'Próximos e em andamento', text: 'Eventos que estão acontecendo ou vão começar: data, local, modalidade e equipes.' },
+    passados: { label: 'Passados', icon: '🏆', title: 'Eventos realizados', text: 'Campeão, vice, 3º lugar, melhores atletas e destaques de cada modalidade.' }
   });
 
   let publicCache = [];
@@ -128,7 +128,7 @@ const SiteViews = (() => {
   async function publicTournaments(view, query) {
     const ver = new URLSearchParams(query || '').get('ver');
     publicView = PUBLIC_VIEWS[ver] ? ver : '';
-    view.innerHTML = page('Torneios e competições', 'Escolha se quer ver os próximos torneios ou os que já aconteceram.', '<div id="pub-list"><p class="text-ink-500">Carregando...</p></div>');
+    view.innerHTML = page('Eventos e competições', 'Escolha se quer ver os próximos eventos ou os que já aconteceram.', '<div id="pub-list"><p class="text-ink-500">Carregando...</p></div>');
     const box = document.getElementById('pub-list');
     try {
       publicCache = await Store.publicList();
@@ -152,7 +152,7 @@ const SiteViews = (() => {
     const box = document.getElementById('pub-list');
     if (!box) return;
     if (!publicCache.length) {
-      box.innerHTML = UI.empty('Nenhum torneio publicado ainda', Store.isRemote() ? 'Quando um organizador publicar um torneio, ele aparece aqui.' : 'No modo local, aparecem aqui os torneios deste aparelho marcados como públicos.');
+      box.innerHTML = UI.empty('Nenhum evento publicado ainda', Store.isRemote() ? 'Quando um organizador publicar um evento, ele aparece aqui.' : 'No modo local, aparecem aqui os eventos deste aparelho marcados como públicos.');
       return;
     }
     const upcoming = publicCache.filter((t) => !isDone(t));
@@ -182,24 +182,24 @@ const SiteViews = (() => {
         <span class="text-4xl" aria-hidden="true">${v.icon}</span>
         <h2 class="mt-3 font-display text-2xl font-extrabold text-navy-800">${esc(v.label)}</h2>
         <p class="mt-1 text-sm text-ink-500">${esc(v.text)}</p>
-        <p class="mt-4 text-sm font-bold text-brand-600">${counts[id]} torneio${counts[id] === 1 ? '' : 's'} →</p>
+        <p class="mt-4 text-sm font-bold text-brand-600">${counts[id]} evento${counts[id] === 1 ? '' : 's'} →</p>
       </a>`;
     }).join('')}</div>`;
   }
 
   // Abas Próximos | Passados no alto da lista, para trocar sem voltar.
   function viewTabs(counts) {
-    return `<nav class="flex gap-2 mb-6" aria-label="Ver torneios">${Object.keys(PUBLIC_VIEWS).map((id) => `
+    return `<nav class="flex gap-2 mb-6" aria-label="Ver eventos">${Object.keys(PUBLIC_VIEWS).map((id) => `
       <a href="#/torneios?ver=${id}" class="chip-filter ${publicView === id ? 'active' : ''}" ${publicView === id ? 'aria-current="page"' : ''}>${PUBLIC_VIEWS[id].icon} ${esc(PUBLIC_VIEWS[id].label)} <span class="opacity-70">(${counts[id]})</span></a>`).join('')}</nav>`;
   }
 
   function upcomingList(list) {
-    if (!list.length) return `<p class="text-sm text-ink-500">${publicSport ? 'Nenhum torneio desta modalidade marcado agora.' : 'Nenhum torneio marcado agora.'}</p>`;
+    if (!list.length) return `<p class="text-sm text-ink-500">${publicSport ? 'Nenhum evento desta modalidade marcado agora.' : 'Nenhum evento marcado agora.'}</p>`;
     return `<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">${list.slice().sort(byStart).map((t) => tournamentCard(t, '#/p/' + t.id)).join('')}</div>`;
   }
 
   function pastList(list) {
-    if (!list.length) return `<p class="text-sm text-ink-500">${publicSport ? 'Nenhum torneio desta modalidade terminou ainda.' : 'Nenhum torneio terminou ainda.'}</p>`;
+    if (!list.length) return `<p class="text-sm text-ink-500">${publicSport ? 'Nenhum evento desta modalidade terminou ainda.' : 'Nenhum evento terminou ainda.'}</p>`;
     const bySport = {};
     list.slice().sort((a, b) => String(finishedOn(b)).localeCompare(String(finishedOn(a))))
       .forEach((t) => { const id = UI.sportOf(t).id; (bySport[id] = bySport[id] || []).push(t); });
@@ -222,11 +222,11 @@ const SiteViews = (() => {
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
           <h4 class="font-display text-lg font-bold text-navy-800 leading-tight">${esc(t.name)}</h4>
-          <p class="mt-1 text-xs text-ink-500">${esc(s.name)} · ${esc(t.category || 'Livre')}${t.startDate ? ' · ' + UI.date(t.startDate) : ''}${t.location ? ' · ' + esc(t.location) : ''}</p>
+          <p class="mt-1 text-xs text-ink-500">${typeLabel(t)}${esc(s.name)} · ${esc(t.category || 'Livre')}${t.startDate ? ' · ' + UI.date(t.startDate) : ''}${t.location ? ' · ' + esc(t.location) : ''}</p>
         </div>
         <a href="#/p/${esc(t.id)}" class="btn-xs shrink-0">Abrir</a>
       </div>
-      ${sum ? summaryBlocks(sum, true) : '<p class="mt-3 text-sm text-ink-500">Resultado na página do torneio.</p>'}
+      ${sum ? summaryBlocks(sum, true) : '<p class="mt-3 text-sm text-ink-500">Resultado na página do evento.</p>'}
     </article>`;
   }
 
@@ -248,6 +248,12 @@ const SiteViews = (() => {
         <ul class="mt-1 space-y-1 text-sm text-ink-600">${highlights.map((h) => `<li><span aria-hidden="true">${esc(h.icon || '')}</span> ${esc(h.label)}: <b class="text-navy-800">${esc(h.team)}</b>${compact ? '' : ` · ${esc(h.value)}`}</li>`).join('')}</ul>` : ''}`;
   }
 
+  // "Campeonato · ", "Liga · "... antes do esporte, quando o tipo do evento foi escolhido.
+  function typeLabel(t) {
+    const et = TournamentEngine.eventType(t);
+    return et ? esc(et.label) + ' · ' : '';
+  }
+
   function tournamentCard(t, href) {
     const s = UI.sportOf(t);
     const fmt = SportsRules.FORMATS[t.format] || {};
@@ -257,7 +263,8 @@ const SiteViews = (() => {
         ${UI.statusChip(t.status)}
       </div>
       <h3 class="mt-3 font-display text-lg font-bold text-navy-800 leading-tight">${esc(t.name)}</h3>
-      <p class="mt-1 text-sm text-ink-500">${esc(s.name)} · ${esc(t.category || 'Livre')} · ${esc(fmt.name || '')}</p>
+      <p class="mt-1 text-sm text-ink-500">${typeLabel(t)}${esc(s.name)} · ${esc(t.category || 'Livre')} · ${esc(fmt.name || '')}</p>
+      ${href.indexOf('#/t/') === 0 && !t.public ? '<p class="mt-2"><span class="chip bg-sun-100">Fora da lista pública</span></p>' : ''}
       <p class="mt-3 text-xs text-ink-400">${t.startDate ? '📅 ' + UI.date(t.startDate) : ''} ${t.location ? ' · 📍 ' + esc(t.location) : ''}</p>
       <p class="mt-2 text-xs font-semibold text-navy-600">${(t.teams || []).length} ${esc(s.teamLabel.toLowerCase())}(s)</p>
     </a>`;
@@ -330,7 +337,7 @@ const SiteViews = (() => {
       <div class="mt-8 card p-6 text-sm text-ink-600 leading-relaxed">
         <h2 class="font-display text-xl font-bold text-navy-800">Como funciona a cobrança</h2>
         <ul class="mt-3 space-y-2 list-disc pl-5">
-          <li>Você monta o torneio, cadastra as equipes e faz o sorteio antes de pagar.</li>
+          <li>Você monta o evento, cadastra as equipes e faz o sorteio antes de pagar.</li>
           <li>O valor é calculado pelo número de inscritos. Se entrarem mais equipes depois, só a diferença é cobrada.</li>
           <li>O link público, com tabela, chave, destaques, fotos e vídeos, é liberado após a confirmação do pagamento.</li>
           <li>Dica: muitos organizadores somam a taxa ao valor da inscrição de cada equipe.</li>
@@ -366,7 +373,7 @@ const SiteViews = (() => {
 
   function login(view) {
     if (!Store.isRemote()) {
-      view.innerHTML = page('Entrar', '', UI.empty('Modo local ativo', 'Neste modo os torneios ficam guardados neste aparelho e não é preciso login. Para ter contas de organizadores e links públicos, ligue o servidor (veja o README).', '<a href="#/painel" class="btn-primary">Ir para o painel</a>'));
+      view.innerHTML = page('Entrar', '', UI.empty('Modo local ativo', 'Neste modo os eventos ficam guardados neste aparelho e não é preciso login. Para ter contas de organizadores e links públicos, ligue o servidor (veja o README).', '<a href="#/painel" class="btn-primary">Ir para o painel</a>'));
       return;
     }
     const fromAdm = sessionStorage.getItem('vdvb-adm-login') === '1';
@@ -407,16 +414,16 @@ const SiteViews = (() => {
     const list = Store.list();
     const s = Store.session();
     const who = Store.isRemote() && s ? s.organizer.nome : 'Modo local (dados neste aparelho)';
-    view.innerHTML = page('Meus torneios', who, `
+    view.innerHTML = page('Meus eventos', who, `
       ${localModeBanner()}
       ${documentBanner()}
       ${trialBanner()}
       ${list.length ? `<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">${list.map((t) => tournamentCard(t, '#/t/' + t.id)).join('')}</div>`
-        : UI.empty('Nenhum torneio ainda', 'Crie o primeiro: escolha o esporte, cadastre as equipes e gere o sorteio.', '<a href="#/novo" class="btn-primary">Criar torneio</a>')}
+        : UI.empty('Nenhum evento ainda', 'Crie o primeiro: escolha o esporte, cadastre as equipes e gere o sorteio.', '<a href="#/novo" class="btn-primary">Criar evento</a>')}
       <div class="mt-10 grid md:grid-cols-2 gap-4">
         <div class="card p-6">
           <h2 class="font-display text-lg font-bold text-navy-800">Cópia de segurança</h2>
-          <p class="mt-1 text-sm text-ink-500">Baixe um arquivo com todos os torneios e atletas, ou traga um arquivo salvo antes.</p>
+          <p class="mt-1 text-sm text-ink-500">Baixe um arquivo com todos os eventos e atletas, ou traga um arquivo salvo antes.</p>
           <div class="mt-4 flex flex-wrap gap-2">
             <button class="btn-outline" data-action="exportBackup">Baixar backup</button>
             <label class="btn-outline cursor-pointer">Restaurar backup<input type="file" accept="application/json" class="hidden" data-change="importBackup" /></label>
@@ -424,7 +431,7 @@ const SiteViews = (() => {
         </div>
         <div class="card p-6">
           <h2 class="font-display text-lg font-bold text-navy-800">Atletas cadastrados</h2>
-          <p class="mt-1 text-sm text-ink-500">${Store.athletes().length} atleta(s). Cada um tem uma ficha com a evolução em todos os torneios.</p>
+          <p class="mt-1 text-sm text-ink-500">${Store.athletes().length} atleta(s). Cada um tem uma ficha com a evolução em todos os eventos.</p>
           <div class="mt-4 flex flex-wrap gap-2">
             <a class="btn-outline" href="#/atletas">Ver atletas</a>
             <a class="btn-outline" href="#/ranking">Ranking</a>
@@ -436,11 +443,11 @@ const SiteViews = (() => {
       ${Store.isRemote() ? `<details class="mt-6 card p-6 text-sm text-ink-600">
         <summary class="cursor-pointer font-semibold text-navy-800">Excluir minha conta</summary>
         <form data-form="deleteAccount" class="mt-3">
-          <p>Apaga a sua conta, os seus torneios, as inscrições recebidas e os atletas cadastrados. Não dá para desfazer. Fica guardado só um código do CPF/CNPJ, para o uso grátis não ser repetido.</p>
+          <p>Apaga a sua conta, os seus eventos, as inscrições recebidas e os atletas cadastrados. Não dá para desfazer. Fica guardado só um código do CPF/CNPJ, para o uso grátis não ser repetido.</p>
           <label class="field mt-2"><span>Confirme a sua senha</span><input name="senha" type="password" required class="input max-w-xs" autocomplete="current-password" /></label>
           <label class="mt-2 flex items-center gap-2"><input type="checkbox" name="confirmo" required class="w-5 h-5 accent-brand-600" />Entendo que a exclusão é definitiva.</label>
           <button class="btn-outline mt-3 text-red-600">Excluir conta</button>
-        </form></details>` : ''}`, '<a href="#/novo" class="btn-primary">+ Criar torneio</a>');
+        </form></details>` : ''}`, '<a href="#/novo" class="btn-primary">+ Criar evento</a>');
   }
 
   // Cadastro: avisa quando o CPF/CNPJ já tem conta e deixa criar outra, sem uso grátis.
@@ -470,7 +477,7 @@ const SiteViews = (() => {
   function localModeBanner() {
     if (Store.isRemote()) return '';
     return `<div class="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-navy-800">
-      <b>O servidor não está ligado (modo local).</b> Neste modo não há login nem conta de administrador, e os torneios ficam só neste aparelho.
+      <b>O servidor não está ligado (modo local).</b> Neste modo não há login nem conta de administrador, e os eventos ficam só neste aparelho.
       Para criar a conta de administrador, cole o endereço que termina em <b>/exec</b> no campo <b>apiUrl</b> do arquivo <b>js/config.js</b>, envie esse arquivo de novo ao GitHub e recarregue o site.</div>`;
   }
 
@@ -513,7 +520,7 @@ const SiteViews = (() => {
         ${sec('5. O que fica público', '<p>Na página do evento ficam públicos: informações do evento, equipes, nomes dos atletas, jogos, resultados, classificação, destaques, fotos, vídeos e árbitros. Os contatos das equipes, as inscrições, os comprovantes e o cadastro dos atletas (documento, data de nascimento e foto) ficam visíveis só para o responsável do evento e para a administração. Os contatos do responsável só aparecem se ele escolher mostrar.</p>')}
         ${sec('6. Onde ficam e com quem compartilhamos', '<p>Os dados ficam em serviços do Google (Planilhas e Drive) usados pela plataforma. Não vendemos dados. Quando a inscrição pelo app está ligada, as equipes pagam por Pix à plataforma, que repassa o valor ao organizador já sem a taxa do evento.</p>')}
         ${sec('7. Por quanto tempo', '<p>Enquanto a conta e os eventos existirem, e depois pelo tempo exigido por lei. O organizador pode apagar os seus eventos a qualquer momento.</p>')}
-        ${sec('8. Seus direitos', '<p>Você pode pedir acesso, correção, exclusão, portabilidade e informações sobre o uso dos seus dados, e retirar o consentimento, pelo contato da administração da plataforma. O organizador também pode excluir a própria conta no painel (Meus torneios › Excluir minha conta): os dados pessoais, torneios, inscrições e atletas são apagados, e fica guardado só um código cifrado do CPF/CNPJ, para impedir que o uso grátis seja repetido.</p>')}
+        ${sec('8. Seus direitos', '<p>Você pode pedir acesso, correção, exclusão, portabilidade e informações sobre o uso dos seus dados, e retirar o consentimento, pelo contato da administração da plataforma. O organizador também pode excluir a própria conta no painel (Meus eventos › Excluir minha conta): os dados pessoais, eventos, inscrições e atletas são apagados, e fica guardado só um código cifrado do CPF/CNPJ, para impedir que o uso grátis seja repetido.</p>')}
         <p class="mt-8 text-xs text-ink-400">Versão de 14/12/2026. © Antero Consultoria e Registro de Marcas. Todos os direitos reservados.</p>
       </article>`);
   }
@@ -571,8 +578,8 @@ const SiteViews = (() => {
         <h3 class="mt-6 text-sm font-bold text-navy-800">Desempenho jogo a jogo</h3>
         <p class="text-xs text-ink-400">Índice que soma as estatísticas do jogo com pesos do esporte (cartões e erros descontam).</p>
         <div class="mt-2">${UI.sparkline(sp.timeline.map((x) => x.index))}</div>
-        <h3 class="mt-6 text-sm font-bold text-navy-800">Torneios</h3>
-        <div class="mt-2 overflow-x-auto"><table class="tbl"><thead><tr><th>Torneio</th><th>Equipe</th><th>Colocação</th><th>Jogos</th><th>Craque</th><th>Índice</th></tr></thead><tbody>
+        <h3 class="mt-6 text-sm font-bold text-navy-800">Eventos</h3>
+        <div class="mt-2 overflow-x-auto"><table class="tbl"><thead><tr><th>Evento</th><th>Equipe</th><th>Colocação</th><th>Jogos</th><th>Craque</th><th>Índice</th></tr></thead><tbody>
           ${sp.torneios.map((x) => `<tr><td>${esc(x.name)}<div class="text-xs text-ink-400">${esc(x.category || '')}</div></td><td>${esc(x.teamName)}</td><td>${UI.placeMedal(x.place)}</td><td>${x.jogos}</td><td>${x.mvps}</td><td>${num(x.index)}</td></tr>`).join('')}
         </tbody></table></div>
       </div>`;
@@ -586,7 +593,7 @@ const SiteViews = (() => {
     const ageGroup = params.get('idade') || '';
     const inCategory = (t) => { const c = SportsRules.categoryOf(t); return (!gender || c.gender === gender) && (!ageGroup || c.ageGroup === ageGroup); };
     const sel = (name, list, current, empty) => `<select name="${name}" class="input"><option value="">${empty}</option>${list.map((c) => `<option ${c === current ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>`;
-    view.innerHTML = page('Ranking', 'As melhores equipes e atletas somando os torneios.', `
+    view.innerHTML = page('Ranking', 'As melhores equipes e atletas somando os eventos.', `
       <form class="card p-4 flex flex-wrap gap-3 items-end" data-form="rankingFilter">
         <label class="field flex-1 min-w-[180px]"><span>Esporte</span><select name="esporte" class="input">${Object.values(SportsRules.SPORTS).map((s) => `<option value="${s.id}" ${s.id === sportId ? 'selected' : ''}>${s.emoji} ${esc(s.name)}</option>`).join('')}</select></label>
         <label class="field flex-1 min-w-[140px]"><span>Naipe</span>${sel('naipe', SportsRules.GENDERS, gender, 'Todos')}</label>
@@ -616,7 +623,7 @@ const SiteViews = (() => {
           <p class="text-xs text-ink-400">Campeão 100 · vice 75 · 3º 60 · 4º 50 · até 8º 35 · até 16º 20 · participação 10 · +3 por vitória.</p>
           ${teams.length ? `<div class="mt-3 overflow-x-auto"><table class="tbl"><thead><tr><th>#</th><th>Equipe</th><th>Pts</th><th>🏆</th><th>V</th><th>Torn.</th></tr></thead><tbody>
             ${teams.slice(0, 30).map((r, i) => `<tr><td class="font-bold">${i + 1}</td><td class="font-semibold">${esc(r.name)}</td><td class="font-bold text-navy-800">${r.pontos}</td><td>${r.titulos}</td><td>${r.vitorias}</td><td>${r.torneios}</td></tr>`).join('')}
-          </tbody></table></div>` : '<p class="mt-4 text-sm text-ink-500">Ainda não há torneios com jogos neste filtro.</p>'}
+          </tbody></table></div>` : '<p class="mt-4 text-sm text-ink-500">Ainda não há eventos com jogos neste filtro.</p>'}
         </div>
         <div class="card p-5">
           <h2 class="font-display text-lg font-bold text-navy-800">Atletas</h2>
@@ -691,11 +698,11 @@ const SiteViews = (() => {
       ${can('repasses') && Number(p.appRegEnabled) ? `<div class="card p-6 mt-4">
         <h2 class="font-display text-lg font-bold text-navy-800">Repasses das inscrições pelo app</h2>
         <p class="mt-1 text-sm text-ink-500">Por evento: o que entrou no Pix da plataforma, a taxa do evento descontada e o líquido a repassar ao organizador.</p>
-        <div id="admin-payouts" class="mt-3 text-sm text-ink-500">${Store.isRemote() ? 'Carregando...' : 'No modo local, confirme os pagamentos na aba Inscrições de cada torneio. Os repasses ficam no modo online.'}</div>
+        <div id="admin-payouts" class="mt-3 text-sm text-ink-500">${Store.isRemote() ? 'Carregando...' : 'No modo local, confirme os pagamentos na aba Inscrições de cada evento. Os repasses ficam no modo online.'}</div>
       </div>` : ''}
       ${can('eventos') ? `<div class="card p-6 mt-4">
-        <h2 class="font-display text-lg font-bold text-navy-800">Torneios e pagamentos</h2>
-        <p class="mt-1 text-sm text-ink-500">Toque em Abrir para ver tudo de qualquer torneio: equipes, comissão técnica, jogos, estatísticas, relatório em PDF e certificados.</p>
+        <h2 class="font-display text-lg font-bold text-navy-800">Eventos e pagamentos</h2>
+        <p class="mt-1 text-sm text-ink-500">Toque em Abrir para ver tudo de qualquer evento: equipes, comissão técnica, jogos, estatísticas, relatório em PDF e certificados.</p>
         <div id="admin-list" class="mt-3 text-sm text-ink-500">Carregando...</div>
       </div>` : ''}`);
     if (can('mural')) MediaViews.loadAdminMural();
@@ -705,7 +712,7 @@ const SiteViews = (() => {
     if (can('equipe')) loadAdminTeam();
   }
 
-  const TEAM_AREAS = [['organizadores', 'Organizadores'], ['eventos', 'Torneios e liberações'], ['precos', 'Tabela de preços e lucro'], ['repasses', 'Pagamentos e repasses'], ['mural', 'Mural (fotos e vídeos)'], ['equipe', 'Equipe da administração']];
+  const TEAM_AREAS = [['organizadores', 'Organizadores'], ['eventos', 'Eventos e liberações'], ['precos', 'Tabela de preços e lucro'], ['repasses', 'Pagamentos e repasses'], ['mural', 'Mural (fotos e vídeos)'], ['equipe', 'Equipe da administração']];
 
   async function loadAdminTeam() {
     const box = document.getElementById('admin-team');
@@ -811,10 +818,10 @@ const SiteViews = (() => {
     try {
       const res = await Api.post('adminList', { token: Store.session().token });
       const rows = res.tournaments || [];
-      box.innerHTML = rows.length ? `<div class="overflow-x-auto"><table class="tbl"><thead><tr><th>Torneio</th><th>Organizador</th><th>Inscritos</th><th>Valor</th><th>Pago</th><th>Situação</th><th></th></tr></thead><tbody>
+      box.innerHTML = rows.length ? `<div class="overflow-x-auto"><table class="tbl"><thead><tr><th>Evento</th><th>Organizador</th><th>Inscritos</th><th>Valor</th><th>Pago</th><th>Situação</th><th></th></tr></thead><tbody>
         ${rows.map((r) => `<tr><td><b>${esc(r.nome)}</b><div class="text-xs text-ink-400">${esc(UI.sport(r.esporte).name)} · ${esc(r.categoria)}</div></td><td>${esc(r.organizador)}<div class="text-xs text-ink-400">${esc(r.contato || '')}</div></td><td>${r.unidades}</td><td>${money(r.valor)}</td><td>${money(r.valorPago)}</td><td>${esc(({ gratis: 'Grátis', isento: 'Isento', pago: 'Pago', teste: 'Em teste', pendente: 'Pendente' })[r.pagamento] || r.pagamento)}</td>
-          <td class="whitespace-nowrap"><a class="btn-xs" href="#/adm/t/${esc(r.id)}" title="Ver tudo do torneio, relatório em PDF e certificados">Abrir</a> <button class="btn-xs" data-action="adminBilling" data-arg="${esc(r.id)}|pago">Marcar pago</button> <button class="btn-xs" data-action="adminBilling" data-arg="${esc(r.id)}|isento">Isentar</button> <button class="btn-xs" data-action="adminBilling" data-arg="${esc(r.id)}|pendente">Pendente</button></td></tr>`).join('')}
-      </tbody></table></div>` : 'Nenhum torneio cadastrado ainda.';
+          <td class="whitespace-nowrap"><a class="btn-xs" href="#/adm/t/${esc(r.id)}" title="Ver tudo do evento, relatório em PDF e certificados">Abrir</a> <button class="btn-xs" data-action="adminBilling" data-arg="${esc(r.id)}|pago">Marcar pago</button> <button class="btn-xs" data-action="adminBilling" data-arg="${esc(r.id)}|isento">Isentar</button> <button class="btn-xs" data-action="adminBilling" data-arg="${esc(r.id)}|pendente">Pendente</button></td></tr>`).join('')}
+      </tbody></table></div>` : 'Nenhum evento cadastrado ainda.';
     } catch (err) {
       box.innerHTML = `<span class="text-red-600">${esc(err.message)}</span>`;
     }

@@ -27,8 +27,8 @@ const RegViews = (() => {
 
   function status(t, takenOverride) {
     const reg = (t && t.registration) || {};
-    if (!enabledOnPlatform()) return { open: false, reason: 'Este torneio não recebe inscrições pelo app.' };
-    if (!reg.enabled) return { open: false, reason: 'Este torneio não recebe inscrições pelo app.' };
+    if (!enabledOnPlatform()) return { open: false, reason: 'Este evento não recebe inscrições pelo app.' };
+    if (!reg.enabled) return { open: false, reason: 'Este evento não recebe inscrições pelo app.' };
     const max = Number(reg.maxTeams) || 0;
     const taken = takenOverride !== undefined ? takenOverride : Number(reg.taken) || 0;
     const left = max ? Math.max(0, max - taken) : null;
@@ -65,7 +65,7 @@ const RegViews = (() => {
         ${pix ? `<div class="mt-4 flex justify-center"><div id="reg-qr" class="bg-white p-2 rounded-xl" aria-label="QR Code do Pix"></div></div>
           <label class="field mt-4"><span>Pix copia e cola</span><textarea id="reg-pix" readonly rows="3" class="input text-xs font-mono">${esc(pix)}</textarea></label>
           <button type="button" class="btn-outline w-full" data-action="copyPix">Copiar código Pix</button>
-          <p class="mt-3 text-xs text-ink-500">Recebedor: ${esc(Store.pricing().adminPixName || APP_CONFIG.appName || 'plataforma')}, a plataforma do torneio. A plataforma confirma o pagamento e repassa o valor ao organizador do evento.</p>` : fee ? '<p class="mt-4 text-sm text-ink-500">Combine o pagamento com o responsável pelo evento.</p>' : ''}
+          <p class="mt-3 text-xs text-ink-500">Recebedor: ${esc(Store.pricing().adminPixName || APP_CONFIG.appName || 'plataforma')}, a plataforma do evento. A plataforma confirma o pagamento e repassa o valor ao organizador do evento.</p>` : fee ? '<p class="mt-4 text-sm text-ink-500">Combine o pagamento com o responsável pelo evento.</p>' : ''}
         ${reg.instructions ? `<p class="mt-4 text-sm text-ink-600 whitespace-pre-line">${esc(reg.instructions)}</p>` : ''}
       </div>
       <form class="lg:col-span-3 card p-6" data-form="publicRegistration" novalidate>
@@ -81,7 +81,7 @@ const RegViews = (() => {
         ${fee ? `<label class="field"><span>Comprovante do Pix (foto ou PDF)</span><input name="receiptFile" type="file" accept="image/*,application/pdf" class="input" /><span class="text-[11px] text-ink-400">Se não tiver agora, envie depois para o responsável pelo evento.</span></label>` : ''}
         <label class="mt-2 flex items-start gap-3 rounded-2xl bg-brand-50 p-4 text-sm text-navy-800">
           <input type="checkbox" name="consentimento" required class="mt-1 w-5 h-5 accent-brand-600" />
-          <span>Autorizo o uso dos dados desta inscrição pelo organizador do evento, apenas para organizar o torneio, e a divulgação de fotos e vídeos dos jogos, de acordo com a <a href="#/privacidade" class="underline">Política de Privacidade</a> e a LGPD (Lei 13.709/2018).</span>
+          <span>Autorizo o uso dos dados desta inscrição pelo organizador do evento, apenas para organizar o evento, e a divulgação de fotos e vídeos dos jogos, de acordo com a <a href="#/privacidade" class="underline">Política de Privacidade</a> e a LGPD (Lei 13.709/2018).</span>
         </label>
         <button class="btn-primary mt-4 w-full">Enviar inscrição</button>
         <p class="mt-2 text-xs text-ink-400">A equipe entra na tabela depois que o organizador confere o pagamento.</p>
@@ -163,7 +163,7 @@ const RegViews = (() => {
     const reg = t.registration || {};
     const link = location.origin + location.pathname + '#/p/' + t.id + '/inscricao';
     return `<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <p class="text-sm text-ink-500">${reg.enabled ? `As equipes se inscrevem pela página pública do torneio${t.public ? '' : ' (deixe o torneio público em Compartilhar)'} e pagam no Pix da plataforma. A plataforma confirma cada pagamento e repassa a você o total já sem a taxa do evento. Você confirma quais equipes entram.` : 'As inscrições pelo app estão desligadas. Ligue em Editar, seção Inscrições.'}</p>
+        <p class="text-sm text-ink-500">${reg.enabled ? `As equipes se inscrevem pela página pública do evento${t.public ? '' : ' (deixe o evento público em Compartilhar)'} e pagam no Pix da plataforma. A plataforma confirma cada pagamento e repassa a você o total já sem a taxa do evento. Você confirma quais equipes entram.` : 'As inscrições pelo app estão desligadas. Ligue em Editar, seção Inscrições.'}</p>
         ${reg.enabled ? `<button class="btn-outline" data-action="copyRegLink" data-arg="${esc(link)}">Copiar link de inscrição</button>` : ''}
       </div>
       <div id="reg-list"><p class="text-sm text-ink-500">Carregando inscrições...</p></div>`;

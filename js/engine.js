@@ -631,6 +631,52 @@
     return list.map((x) => ({ label: x.label, icon: x.icon, teamId: x.row.teamId, value: x.value(x.row) }));
   }
 
+  // ---------------------------------------------------------------- tipo de evento e arbitragem
+
+  /*
+   * Tipo do evento esportivo, escolhido no cadastro. É só o nome que o organizador dá ao evento
+   * (não muda as regras): o formato de disputa continua em t.format (a "liga" de pontos corridos
+   * é outra coisa). article: artigo para montar frases como "do campeonato" ou "da liga".
+   */
+  const EVENT_TYPES = Object.freeze({
+    campeonato: { label: 'Campeonato', article: 'o' },
+    torneio: { label: 'Torneio', article: 'o' },
+    liga: { label: 'Liga', article: 'a' },
+    copa: { label: 'Copa', article: 'a' },
+    circuito: { label: 'Circuito', article: 'o' },
+    festival: { label: 'Festival', article: 'o' },
+    outro: { label: 'Outro', article: 'o' }
+  });
+
+  // { id, label, article } do evento, ou null quando o tipo ainda não foi escolhido.
+  function eventType(t) {
+    const id = t && t.eventType;
+    if (!id || !EVENT_TYPES[id]) return null;
+    if (id === 'outro') {
+      const other = String(t.eventTypeOther || '').trim().slice(0, 40);
+      return { id, label: other || 'Evento esportivo', article: 'o', custom: true };
+    }
+    return Object.assign({ id }, EVENT_TYPES[id]);
+  }
+
+  // "do campeonato", "da liga"... Para tipo livre ou sem tipo: "do evento esportivo".
+  function eventPhrase(t) {
+    const et = eventType(t);
+    if (!et || et.custom) return 'do evento esportivo';
+    return (et.article === 'a' ? 'da ' : 'do ') + et.label.toLowerCase();
+  }
+
+  /*
+   * O evento vai ter arbitragem? 'sim', 'nao' ou '' (ainda não informado, em eventos antigos).
+   * Eventos antigos com taxa ou árbitros cadastrados contam como 'sim'.
+   */
+  function refereeChoice(t) {
+    if (!t) return '';
+    if (t.hasReferees === true) return 'sim';
+    if (t.hasReferees === false) return 'nao';
+    return (t.refereeFee && Number(t.refereeFee.perMatch) > 0) || (t.referees || []).length ? 'sim' : '';
+  }
+
   // ---------------------------------------------------------------- taxa de arbitragem
 
   /*
@@ -645,6 +691,7 @@
   });
 
   function refereeFee(t) {
+    if (t && t.hasReferees === false) return null;
     const cfg = (t && t.refereeFee) || {};
     const perMatch = Math.max(0, Math.round((Number(cfg.perMatch) || 0) * 100) / 100);
     if (!perMatch) return null;
@@ -748,7 +795,7 @@
   const api = {
     uid, shuffle, setRules, drawGroups, roundRobin, bracketOrder, buildKnockout, groupQualifiers, generate,
     matchResult, validateSets, standings, groupStandings, leagueStandings, groupsComplete, resolve,
-    finalMatch, isFinished, placements, publicSummary, refereeFee, REFEREE_FEE_PAYERS, allPlayers, playerTotals, leaders, awards, teamHighlights,
+    finalMatch, isFinished, placements, publicSummary, refereeFee, REFEREE_FEE_PAYERS, EVENT_TYPES, eventType, eventPhrase, refereeChoice, allPlayers, playerTotals, leaders, awards, teamHighlights,
     teamRanking, athleteProfile, placementPoints, performanceIndex, withDerived, customPoints, sportOf
   };
   root.TournamentEngine = api;

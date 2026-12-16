@@ -38,7 +38,10 @@
    * ou que já está inclusa. Sem taxa informada, avisa que a organização confirma.
    */
   function refereeText(t, teamLabel) {
+    const choice = E.refereeChoice(t);
+    if (choice === 'nao') return { title: 'Sem arbitragem', text: 'Este evento não terá arbitragem. Os jogos seguem as regras combinadas com a organização.' };
     const rf = E.refereeFee(t);
+    if (!rf && choice === 'sim') return { title: 'Com arbitragem', text: 'O evento terá arbitragem. Não há taxa de arbitragem informada para as ' + teamLabel + 's.' };
     if (!rf) return { title: 'A confirmar', text: 'A organização informa a arbitragem antes do evento.' };
     const note = rf.note ? ' ' + rf.note.replace(/\.?$/, '.') : '';
     if (rf.paidBy === 'equipes') {
@@ -85,7 +88,7 @@
     return {
       fileName: 'arquivo-do-evento-' + R().slug(t.name) + '.pdf',
       name: t.name || 'Torneio',
-      subtitle: [sport.name + (sport.formation ? ' · ' + sport.formation.label : ''), Rules.categoryLabel(cat.gender, cat.ageGroup)].filter(Boolean).join(' · '),
+      subtitle: [(E.eventType(t) || {}).label, sport.name + (sport.formation ? ' · ' + sport.formation.label : ''), Rules.categoryLabel(cat.gender, cat.ageGroup)].filter(Boolean).join(' · '),
       dates,
       location: t.location || 'A definir',
       mapsUrl: /^https:\/\//i.test(t.mapsUrl || '') ? t.mapsUrl : '',

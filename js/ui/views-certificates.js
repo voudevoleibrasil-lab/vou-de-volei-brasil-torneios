@@ -1,8 +1,9 @@
 /*
  * Direitos: © Antero Consultoria e Registro de Marcas. Todos os direitos reservados.
  *
- * Telas dos certificados de participação.
- *   organizerTab   aba "Certificados" do organizador e da administração: ajustes, lista por equipe
+ * Telas dos certificados de participação e de destaque.
+ *   organizerTab   aba "Certificados" do organizador e da administração: ajustes, melhores atletas
+ *                  (certificado de destaque com os números do relatório), lista por equipe
  *                  (atletas e comissão técnica) e arbitragem; gera um, uma equipe ou todos.
  *   publicTab      aba "Meu certificado" da página pública, quando o organizador libera e o torneio acabou.
  * O PDF sai na hora e pode ser baixado ou enviado pelo menu do celular (WhatsApp, e-mail...).
@@ -33,6 +34,19 @@ const CertViews = (() => {
         <ul class="mt-2">${list.map(row).join('')}</ul></details>`;
     }).join('');
     const refs = people.filter((p) => p.kind === 'arbitragem');
+    const best = Cert().bestAthletes(t);
+    const bestRow = (p) => `<li class="flex items-center justify-between gap-3 py-2 border-b border-slate-100 last:border-0">
+        <span class="min-w-0"><b class="text-navy-800">${esc(p.award.icon || '⭐')} ${esc(p.name)}</b><span class="block text-xs text-ink-500">${esc(p.award.label)}${p.teamName ? ' · ' + esc(p.teamName) : ''} · ${esc(String(p.award.value).replace('.', ','))} ${esc(p.award.unit.toLowerCase())}</span></span>
+        <button class="btn-xs shrink-0" data-action="certOne" data-arg="${esc(p.key)}">Gerar</button></li>`;
+    const bestCard = `<div class="card p-4 mb-4 border-sun-200">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h3 class="font-display font-bold text-navy-800">🏅 Melhores atletas (certificado de destaque)</h3>
+          ${best.length ? `<button class="btn-primary w-full sm:w-auto" data-action="certGroup" data-arg="best">Gerar todos os destaques (${best.length})</button>` : ''}
+        </div>
+        ${best.length
+          ? `<p class="mt-1 text-xs text-ink-500">Cada prêmio do relatório do evento vira um certificado, com o número da estatística do atleta. Empates recebem o mesmo prêmio.</p><ul class="mt-2">${best.map(bestRow).join('')}</ul>`
+          : `<p class="mt-2 text-sm text-ink-500">${finished ? 'Nenhum atleta tem estatística lançada nos jogos. Lance os números nas súmulas para gerar os destaques.' : 'Disponível quando o último jogo terminar: os destaques saem com os números finais do relatório do evento.'}</p>`}
+      </div>`;
 
     const settingsCard = admin ? `<div class="card p-5">
         <h2 class="font-display text-lg font-bold text-navy-800">Ajustes do organizador</h2>
@@ -47,17 +61,18 @@ const CertViews = (() => {
         <label class="field"><span>Carga horária (opcional)</span><input name="workload" value="${esc(cfg.workload)}" maxlength="30" class="input" placeholder="Ex.: 8 horas" /></label>
         <label class="flex items-start gap-3 rounded-2xl border border-slate-200 p-4 mt-2">
           <input type="checkbox" name="athletes" ${cfg.athletes ? 'checked' : ''} class="w-5 h-5 mt-0.5 accent-brand-600" />
-          <span><b class="text-navy-800">Atletas podem gerar o próprio certificado</b><span class="block text-xs text-ink-500">Depois que o torneio acabar, a página pública ganha a aba "Meu certificado": o atleta escolhe a equipe e o nome e baixa o PDF.</span></span>
+          <span><b class="text-navy-800">Atletas podem gerar o próprio certificado</b><span class="block text-xs text-ink-500">Depois que o evento acabar, a página pública ganha a aba "Meu certificado": o atleta escolhe a equipe e o nome e baixa o PDF.</span></span>
         </label>
         <div class="pt-2 flex justify-end"><button class="btn-primary">Salvar ajustes</button></div>
       </form>`;
 
     return `
       <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <p class="text-sm text-ink-500 max-w-2xl">Certificado de participação em PDF para atletas, comissão técnica e arbitragem. Sai na hora e pode ser enviado por WhatsApp ou e-mail. Não leva documento, nascimento nem foto.</p>
-        ${people.length ? `<button class="btn-primary" data-action="certGroup" data-arg="all">Gerar todos (${people.length})</button>` : ''}
+        <p class="text-sm text-ink-500 max-w-2xl">Certificados em PDF: de destaque para os melhores atletas e de participação para atletas, comissão técnica e arbitragem. Sai na hora e pode ser enviado por WhatsApp ou e-mail. Não leva documento, nascimento nem foto.</p>
+        ${people.length ? `<button class="btn-outline w-full sm:w-auto" data-action="certGroup" data-arg="all">Gerar todos de participação (${people.length})</button>` : ''}
       </div>
-      ${finished ? '' : '<p class="mb-4 text-xs rounded-xl bg-sun-100 text-navy-800 px-4 py-3">O torneio ainda não acabou: os certificados saem sem colocação e sem prêmios. Gere de novo no fim para incluir as conquistas.</p>'}
+      ${finished ? '' : '<p class="mb-4 text-xs rounded-xl bg-sun-100 text-navy-800 px-4 py-3">O evento ainda não acabou: os certificados saem sem colocação e sem prêmios. Gere de novo no fim para incluir as conquistas.</p>'}
+      ${bestCard}
       <div class="grid lg:grid-cols-3 gap-4">
         <div class="lg:col-span-2 space-y-3">
           ${teams || UI.empty('Ninguém cadastrado ainda', 'Cadastre os atletas e a comissão técnica na aba ' + (label === 'Atleta' ? 'Atletas' : label + 's') + '.')}
@@ -84,7 +99,7 @@ const CertViews = (() => {
   // ------------------------------------------------------------------ aba pública
 
   function publicTab(t) {
-    if (!Cert().athletesCanRequest(t)) return UI.empty('Certificados indisponíveis', 'A organização ainda não liberou os certificados deste torneio.');
+    if (!Cert().athletesCanRequest(t)) return UI.empty('Certificados indisponíveis', 'A organização ainda não liberou os certificados deste evento.');
     const people = Cert().people(t).filter((p) => p.kind === 'atleta');
     const groups = (t.teams || []).map((tm) => {
       const list = people.filter((p) => p.teamId === tm.id);
@@ -106,6 +121,9 @@ const CertViews = (() => {
     if (!c) return [];
     const all = Cert().people(c.t);
     if (c.mode === 'public') return all.filter((p) => p.kind === 'atleta' && p.key === arg);
+    const best = Cert().bestAthletes(c.t);
+    if (arg === 'best') return best;
+    if (String(arg).indexOf('d.') === 0) return best.filter((p) => p.key === arg);
     if (arg === 'all') return all;
     if (arg === 'arb') return all.filter((p) => p.kind === 'arbitragem');
     if (String(arg).indexOf('team:') === 0) return all.filter((p) => p.teamId === arg.slice(5));
@@ -135,7 +153,7 @@ const CertViews = (() => {
       const blob = doc.output('blob');
       if (last) URL.revokeObjectURL(last.url);
       const file = typeof File === 'function' ? new File([blob], fileName, { type: 'application/pdf' }) : null;
-      const title = 'Certificado de participação – ' + (t.name || 'Torneio');
+      const title = (list.every((p) => p.kind === 'destaque') ? 'Certificado de destaque – ' : 'Certificado de participação – ') + (t.name || 'Evento');
       last = { url: URL.createObjectURL(blob), file, name: fileName, title };
       const canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
       const who = count === 1 ? list[0].name : count + ' certificados';

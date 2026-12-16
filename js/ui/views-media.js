@@ -17,7 +17,7 @@ const MediaViews = (() => {
   // ------------------------------------------------------------------ fotos e vídeos do evento
 
   function lockedNote(what) {
-    return `<div class="mb-4 rounded-2xl bg-sun-100 px-5 py-4 text-sm text-navy-800"><b>${esc(what)} faz parte dos recursos extras.</b> Fica liberado no período de teste e nos eventos pagos. Veja a aba Cobrança deste torneio.</div>`;
+    return `<div class="mb-4 rounded-2xl bg-sun-100 px-5 py-4 text-sm text-navy-800"><b>${esc(what)} faz parte dos recursos extras.</b> Fica liberado no período de teste e nos eventos pagos. Veja a aba Cobrança deste evento.</div>`;
   }
 
   function fotosTab(t, readOnly) {
@@ -25,7 +25,7 @@ const MediaViews = (() => {
     const owner = !readOnly && Store.premium(t);
     const locked = !readOnly && !owner ? lockedNote('A galeria de fotos e vídeos') : '';
     const tools = !owner ? locked : `<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <p class="text-sm text-ink-500">As fotos aparecem aqui, no mural e no carrossel da plataforma quando o torneio é público. Todos podem baixar.</p>
+        <p class="text-sm text-ink-500">As fotos aparecem aqui, no mural e no carrossel da plataforma quando o evento é público. Todos podem baixar.</p>
         <div class="flex flex-wrap gap-2">
           <label class="btn-primary cursor-pointer">+ Fotos<input type="file" accept="image/*" multiple class="hidden" data-change="addPhotos" /></label>
           <button class="btn-outline" data-action="addVideo">+ Vídeo</button>
@@ -136,7 +136,7 @@ const MediaViews = (() => {
     const label = UI.sportOf(t).teamLabel.toLowerCase();
     if (!rf) {
       return readOnly ? '' : `<div class="card p-5 mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p class="text-sm text-ink-600"><b class="text-navy-800">Taxa de arbitragem</b><span class="block text-xs text-ink-500">Nenhuma taxa informada. Você pode pôr o valor por jogo e quem paga no cadastro do torneio.</span></p>
+        <p class="text-sm text-ink-600"><b class="text-navy-800">Taxa de arbitragem</b><span class="block text-xs text-ink-500">Nenhuma taxa informada. Você pode pôr o valor por jogo e quem paga no cadastro do evento.</span></p>
         <a class="btn-outline" href="#/editar/${esc(t.id)}">Informar taxa</a></div>`;
     }
     const cells = [
@@ -314,7 +314,7 @@ const MediaViews = (() => {
       box.innerHTML = (photos.length ? carousel(photos) : '')
         + (videos.length ? `<h2 class="mt-8 mb-3 font-display text-xl font-bold text-navy-800">Vídeos</h2><div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">${videos.map((m) => platformTile(m, false)).join('')}</div>` : '')
         + (sorted.length ? `<div class="${photos.length ? 'mt-8' : ''} grid sm:grid-cols-2 lg:grid-cols-3 gap-4">${sorted.map(muralCard).join('')}</div>`
-          : (photos.length || videos.length ? '' : UI.empty('O mural está vazio', 'Quando os organizadores publicarem torneios e fotos, eles aparecem aqui.')));
+          : (photos.length || videos.length ? '' : UI.empty('O mural está vazio', 'Quando os organizadores publicarem eventos e fotos, eles aparecem aqui.')));
       startAutoplay();
     } catch (err) {
       box.innerHTML = `<p class="text-red-600">${esc(err.message)}</p>`;

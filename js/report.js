@@ -199,6 +199,7 @@
     const dates = t.startDate ? fmtDate(t.startDate) + (t.endDate && t.endDate !== t.startDate ? ' a ' + fmtDate(t.endDate) : '') : '';
 
     const meta = [
+      ['Tipo de evento', (E.eventType(t) || {}).label || ''],
       ['Esporte', sport.name + (sport.formation ? ' · ' + sport.formation.label : '')],
       ['Formato', (Rules.FORMATS[t.format] || {}).name || ''],
       ['Categoria', Rules.categoryLabel(cat.gender, cat.ageGroup)],
@@ -206,7 +207,7 @@
       ['Local', t.location || ''],
       ['Organização', r.name || ''],
       ['Participantes', (t.teams || []).length + ' ' + sport.teamLabel.toLowerCase() + ((t.teams || []).length === 1 ? '' : 's') + ' · ' + E.allPlayers(t).length + ' atletas'],
-      ['Arbitragem', refereeFeeLine(E.refereeFee(t))]
+      ['Arbitragem', E.refereeChoice(t) === 'nao' ? 'Sem arbitragem' : refereeFeeLine(E.refereeFee(t)) || (E.refereeChoice(t) === 'sim' ? 'Com arbitragem' : '')]
     ].filter((x) => x[1]);
 
     let standings = [];
@@ -542,7 +543,7 @@
       event: t.logo && t.logo.url && typeof Media !== 'undefined' ? await imageData(Media.imageSrc(t.logo.url, 300), 300) : null
     };
     const doc = new lib.jsPDF({ unit: 'mm', format: 'a4', compress: o.compress !== false });
-    doc.setProperties({ title: pdfText(model.title) + ' – relatório', subject: 'Relatório do torneio', author: 'Antero Consultoria e Registro de Marcas', creator: APP_NAME, keywords: 'torneio, classificação, estatísticas' });
+    doc.setProperties({ title: pdfText(model.title) + ' – relatório', subject: 'Relatório do evento', author: 'Antero Consultoria e Registro de Marcas', creator: APP_NAME, keywords: 'evento, classificação, estatísticas' });
     const w = createWriter(doc);
 
     drawCover(w, model, images);
