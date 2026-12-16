@@ -73,6 +73,7 @@ function doPost(e) {
       case 'deleteTournament': return deleteTournament(requireUser(body.token), String(body.id || ''));
       case 'saveAthletes': return saveAthletes(requireUser(body.token), body.athletes);
       case 'adminList': return adminList(requireAdmin(body.token, 'eventos'));
+      case 'adminGet': return adminGet(requireAdmin(body.token, 'eventos'), String(body.id || ''));
       case 'adminSetBilling': return adminSetBilling(requireAdmin(body.token, 'eventos'), String(body.id || ''), String(body.status || ''));
       case 'adminSetPricing': return adminSetPricing(requireAdmin(body.token, 'precos'), body.pricing);
       case 'adminListOrganizers': return adminListOrganizers(requireAdmin(body.token, 'organizadores'));
@@ -541,7 +542,8 @@ function publicTournaments(full) {
       .map(function (m) { return { url: m.url, caption: m.caption || '', addedAt: m.addedAt || '' }; });
     out.push({ id: t.id, name: t.name, sport: t.sport, formation: t.formation, teamSize: t.teamSize, category: t.category, format: t.format, status: t.status, startDate: t.startDate, location: t.location,
       banner: t.banner ? { url: t.banner.url } : null, logo: t.logo ? { url: t.logo.url } : null, photos: photos,
-      teams: (t.teams || []).map(function (tm) { return { id: tm.id, name: tm.name }; }) });
+      teams: (t.teams || []).map(function (tm) { return { id: tm.id, name: tm.name }; }),
+      summary: t.summary || null });
   });
   return out;
 }
@@ -571,6 +573,14 @@ function adminList(admin) {
     return { id: r.id, nome: r.nome, esporte: r.esporte, categoria: r.categoria, unidades: quote.count, valor: quote.total, valorPago: billing.paidAmount, pagamento: billing.status, organizador: o.nome || '', contato: o.telefone || o.email || '', atualizadoEm: r.atualizadoEm };
   }).sort(function (a, b) { return String(b.atualizadoEm).localeCompare(String(a.atualizadoEm)); });
   return { ok: true, tournaments: list };
+}
+
+// Torneio completo de qualquer organizador, para a administração ver tudo, gerar o relatório e os certificados.
+function adminGet(admin, id) {
+  const row = readRows('tournaments').filter(function (r) { return r.id === id; })[0];
+  const t = row && withBilling(row);
+  if (!t) throw apiError('Torneio não encontrado.', 'NOT_FOUND');
+  return { ok: true, tournament: t };
 }
 
 function adminSetBilling(admin, id, status) {

@@ -631,6 +631,29 @@
     return list.map((x) => ({ label: x.label, icon: x.icon, teamId: x.row.teamId, value: x.value(x.row) }));
   }
 
+  // ---------------------------------------------------------------- histórico público
+
+  /*
+   * Resultado que fica no histórico público quando o torneio acaba: pódio (1º ao 3º), o primeiro
+   * colocado de cada prêmio individual e os destaques das equipes. Só nomes e marcas; nada de
+   * documento, nascimento, contato ou foto dos atletas. Devolve null enquanto o torneio não acabou.
+   */
+  function publicSummary(t) {
+    if (!isFinished(t)) return null;
+    const teamOf = (id) => (t.teams || []).find((tm) => tm.id === id) || {};
+    const podium = placements(t).filter((p) => p.place <= 3).map((p) => {
+      const tm = teamOf(p.teamId);
+      return { place: p.place, teamId: p.teamId, name: tm.name || '', color: tm.color || '', logo: tm.logo && tm.logo.url ? tm.logo.url : '' };
+    });
+    if (!podium.length) return null;
+    const best = awards(t).filter((a) => a.winners.length).map((a) => {
+      const w = a.winners[0];
+      return { id: a.id, label: a.label, icon: a.icon, unit: a.unit, player: w.entry.player.name || '', team: w.entry.player.teamName || '', value: Math.round(Number(w.value) * 10) / 10 };
+    });
+    const highlights = teamHighlights(t).map((h) => ({ label: h.label, icon: h.icon, team: teamOf(h.teamId).name || '', value: h.value }));
+    return { podium, best, highlights };
+  }
+
   // ---------------------------------------------------------------- ranking geral de equipes
 
   const PLACEMENT_POINTS = { 1: 100, 2: 75, 3: 60, 4: 50 };
@@ -695,7 +718,7 @@
   const api = {
     uid, shuffle, setRules, drawGroups, roundRobin, bracketOrder, buildKnockout, groupQualifiers, generate,
     matchResult, validateSets, standings, groupStandings, leagueStandings, groupsComplete, resolve,
-    finalMatch, isFinished, placements, allPlayers, playerTotals, leaders, awards, teamHighlights,
+    finalMatch, isFinished, placements, publicSummary, allPlayers, playerTotals, leaders, awards, teamHighlights,
     teamRanking, athleteProfile, placementPoints, performanceIndex, withDerived, customPoints, sportOf
   };
   root.TournamentEngine = api;

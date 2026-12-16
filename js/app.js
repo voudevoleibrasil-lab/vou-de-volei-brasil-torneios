@@ -22,8 +22,9 @@
     [/^#\/admin$/, () => SiteViews.admin(view())],
     [/^#\/novo$/, (m, q) => TournamentViews.form(view(), q)],
     [/^#\/editar\/([\w-]+)$/, (m) => TournamentViews.form(view(), '', m[1])],
-    [/^#\/t\/([\w-]+)(?:\/(\w+))?$/, (m) => TournamentViews.show(view(), m[1], m[2], false)],
-    [/^#\/p\/([\w-]+)(?:\/(\w+))?$/, (m) => TournamentViews.show(view(), m[1], m[2], true)],
+    [/^#\/t\/([\w-]+)(?:\/(\w+))?$/, (m) => TournamentViews.show(view(), m[1], m[2], 'organizer')],
+    [/^#\/p\/([\w-]+)(?:\/(\w+))?$/, (m) => TournamentViews.show(view(), m[1], m[2], 'public')],
+    [/^#\/adm\/t\/([\w-]+)(?:\/(\w+))?$/, (m) => TournamentViews.show(view(), m[1], m[2], 'admin')],
     [/^#\/aovivo\/([\w-]+)\/([\w-]+)$/, (m) => LiveViews.show(view(), m[1], m[2])]
   ];
 
@@ -127,6 +128,12 @@
     share: () => TournamentViews.share(),
     reportPdf: () => TournamentViews.reportPdf(),
     reportShare: () => TournamentViews.reportShare(),
+    addStaffRow: () => TournamentViews.addStaffRow(),
+    certOne: (arg) => CertViews.generateOne(arg),
+    certGroup: (arg) => CertViews.generateGroup(arg),
+    certPublic: () => CertViews.generatePublic(),
+    certShare: () => CertViews.share(),
+    pubSport: (arg) => SiteViews.filterPublicSport(arg),
     deleteTournament: () => TournamentViews.deleteTournament(),
     clearFile: (arg) => TournamentViews.clearFile(arg),
     openFile: (arg) => TournamentViews.openFile(arg),
@@ -210,6 +217,7 @@
     athleteData: (f) => SiteViews.saveAthleteData(f),
     referee: (f) => MediaViews.saveReferee(f),
     team: (f) => TournamentViews.saveTeam(f),
+    certSettings: (f) => CertViews.saveSettings(f),
     bulkTeams: (f) => TournamentViews.saveBulkTeams(f),
     match: (f, submitter) => TournamentViews.saveMatch(f, submitter && submitter.value === 'schedule' ? 'schedule' : 'finish')
   };

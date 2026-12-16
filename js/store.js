@@ -58,10 +58,22 @@ const Store = (() => {
     const org = state.session && state.session.organizer;
     if (isRemote() && org && org.semGratis) t.noFree = true;
     if (!t.createdAt) t.createdAt = t.updatedAt;
+    attachSummary(t);
     state.tournaments[t.id] = t;
     persist();
     if (isRemote() && !(options && options.localOnly)) schedulePush(t.id);
     return t;
+  }
+
+  /*
+   * Resultado do torneio encerrado que vai para o histórico público (pódio, melhores atletas e destaques).
+   * Guarda a data em que o torneio acabou na primeira vez; some se um jogo for reaberto.
+   */
+  function attachSummary(t) {
+    const summary = TournamentEngine.publicSummary(t);
+    if (!summary) { delete t.summary; return; }
+    summary.finishedAt = (t.summary && t.summary.finishedAt) || new Date().toISOString();
+    t.summary = summary;
   }
 
   function schedulePush(id) {
@@ -219,7 +231,9 @@ const Store = (() => {
 
   // Modo local: mostra a página pública com a mesma regra do servidor (o modo local libera tudo).
   function localPublic(t) {
-    return PricingEngine.publicView(Object.assign({}, t, { billing: { status: 'isento' } }));
+    const pub = PricingEngine.publicView(Object.assign({}, t, { billing: { status: 'isento' } }));
+    if (!pub.summary) attachSummary(pub);
+    return pub;
   }
 
   // Recursos extras (fotos e vídeos, árbitros, inscrição pelo app) liberados para este torneio?
@@ -253,6 +267,13 @@ const Store = (() => {
   async function publicGet(id) {
     if (!isRemote()) { const t = get(id); return t ? localPublic(t) : null; }
     const res = await Api.get('publicGet', { id });
+    return res.tournament;
+  }
+
+  // Administração: o torneio completo de qualquer organizador, para ver tudo, gerar o relatório e os certificados.
+  async function adminGet(id) {
+    if (!can('eventos')) throw new Error('Esta área é da administração (permissão Eventos).');
+    const res = await Api.post('adminGet', { token: state.session.token, id });
     return res.tournament;
   }
 
@@ -360,7 +381,7 @@ const Store = (() => {
   return {
     isRemote, isLogged, isAdmin, can, deleteAccount, adminListTeam, adminSetTeamMember, session, list, get, save, remove, athletes, athlete, saveAthlete, athleteByName,
     MURAL_LIMIT, platformMural, adminSetMural,
-    pricing, savePricing, boot, refreshMine, login, register, setDocument, checkDocument, logout, publicList, publicGet, allForRanking, premium,
+    pricing, savePricing, boot, refreshMine, login, register, setDocument, checkDocument, logout, publicList, publicGet, adminGet, allForRanking, premium,
     publicRegister, registrations, setRegistration, registrationReceipt, confirmPayment, adminSettlements, adminPayout,
     exportJson, importJson, onSync: (fn) => listeners.push(fn), syncStatus: () => syncStatus
   };

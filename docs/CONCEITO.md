@@ -87,7 +87,9 @@ Os números abaixo são uma **proposta**. Todos podem ser mudados na tela de Adm
 - Inscrição das equipes pelo app (escondida até a administração ligar), com Pix da plataforma (QR Code e copia e cola), comprovante, aprovação e repasse ao organizador sem a taxa do evento.
 - Sorteio automático, geração de todos os jogos e da chave, lançamento de placar, sets, pênaltis, W.O., agenda, estatísticas e destaque da partida.
 - Marcação ao vivo: placar ponto a ponto com botões grandes, estatística de cada atleta com um toque (a que vale ponto já soma no placar), aviso de fim de set, desfazer e placar ao vivo na página pública.
-- Relatório final em PDF: campeão, pódio, classificação, melhores jogadores, destaques, todos os jogos, estatísticas, equipes e arbitragem, com aviso de relatório parcial antes do fim e sem dados pessoais sensíveis.
+- Relatório final em PDF: campeão, pódio, classificação, melhores jogadores, destaques, todos os jogos, estatísticas, equipes, comissão técnica e arbitragem, com aviso de relatório parcial antes do fim e sem dados pessoais sensíveis. Só para o organizador e a ADM.
+- Histórico público por modalidade: campeão, vice, 3º lugar, melhores atletas e destaques de cada torneio encerrado.
+- Certificados de participação em PDF para atletas, comissão técnica e arbitragem, gerados na hora e enviados por WhatsApp ou e-mail; o organizador pode liberar para os atletas gerarem o próprio.
 - Classificação, chave, estatísticas de atletas, destaques, pódio, ficha do atleta com evolução e ranking geral.
 - Fotos e vídeos de cada evento para ver e baixar, árbitros com foto e descrição, mural dos eventos e mural da plataforma (fotos e vídeos postados pela administração), com carrossel de fotos na página inicial.
 - Cadastro com CPF ou CNPJ do responsável (um teste grátis por documento), aceite da LGPD e da divulgação de imagens, página de privacidade, teste de 10 dias e área de administração dos organizadores.

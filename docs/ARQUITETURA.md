@@ -20,17 +20,19 @@ Cada arquivo expõe um único módulo global. A ordem importa, porque cada módu
 | `js/platform.js` | `Platform` | Descobre se o app está no navegador ou dentro de um app das lojas. Dentro das lojas, os pagamentos ficam escondidos. |
 | `js/tailwind.config.js` | (config) | Cores e fontes do visual. |
 | `js/sports.js` | `SportsRules` | Regras de cada esporte: placar, pontos, desempates, estatísticas e prêmios. Só configuração. |
-| `js/engine.js` | `TournamentEngine` | Sorteio, tabela, resultados, classificação, mata-mata e destaques. Não toca na tela; roda também no Node para testes. |
+| `js/engine.js` | `TournamentEngine` | Sorteio, tabela, resultados, classificação, mata-mata, destaques e o resultado do histórico público (`publicSummary`). Não toca na tela; roda também no Node para testes. |
 | `js/report.js` | `TournamentReport` | Relatório final em PDF: monta os dados do relatório (sem documento nem data de nascimento) e desenha o PDF. Carrega `js/vendor/` (jsPDF e jsPDF-AutoTable, licença MIT) só quando alguém pede o relatório. |
+| `js/certificate.js` | `TournamentCertificate` | Certificados de participação em PDF (atletas, comissão técnica, arbitragem): monta o texto de cada um (`model`, sem tela) e desenha as páginas com o mesmo jsPDF do relatório. Sem documento, nascimento ou foto. |
 | `js/pricing.js` | `PricingEngine` | Preço de cada evento, teste grátis, taxa de inscrição online, repasse, CPF/CNPJ e Pix da plataforma. **Cópia idêntica** em `apps-script/Pricing.gs`. |
 | `js/api.js` | `Api`, `ApiError` | Chamadas ao Apps Script, com tempo limite e mensagens de erro em português. |
 | `js/media.js` | `Media` | Fotos, PDFs e vídeos (redução de tamanho), Pix copia e cola (BR Code) e QR Code. |
 | `js/store.js` | `Store` | Dados: localStorage no modo local; no modo online, cópia no aparelho mais envio ao servidor. Também sessão, permissões (`can`) e chamadas da administração. |
 | `js/ui/helpers.js` | `UI` | Texto seguro (`esc`), dinheiro, datas, avisos, janelas de confirmação e formulários. |
 | `js/ui/views-site.js` | `SiteViews` | Início, preços, entrar e cadastro (com CPF/CNPJ), painel do organizador, ranking, ficha do atleta, administração e privacidade. |
-| `js/ui/views-tournament.js` | `TournamentViews` | Criar e gerenciar torneio (equipes, sorteio, jogos, tabela, chave, atletas, destaques, cobrança) e página pública. |
+| `js/ui/views-tournament.js` | `TournamentViews` | Criar e gerenciar torneio (equipes e comissão técnica, sorteio, jogos, tabela, chave, atletas, destaques, cobrança). Três visões do mesmo torneio: organizador (`#/t/`), ADM (`#/adm/t/`, vê tudo e não edita) e público (`#/p/`, só o resultado depois que acaba). |
 | `js/ui/views-media.js` | `MediaViews` | Fotos e vídeos do evento, árbitros, mural e carrossel. |
 | `js/ui/views-registration.js` | `RegViews` | Inscrição das equipes pelo app (recurso escondido que a administração liga). |
+| `js/ui/views-certificates.js` | `CertViews` | Aba Certificados (organizador e ADM) e aba Meu certificado (página pública). |
 | `js/app.js` | (inicialização) | Rotas (`#/...`) e os três mapas de eventos da página inteira. |
 | `sw.js` | service worker | Guarda os arquivos do app para abrir rápido. Ao mudar arquivos, suba o número em `CACHE_NAME`. |
 

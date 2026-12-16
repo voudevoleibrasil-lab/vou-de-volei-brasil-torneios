@@ -106,17 +106,101 @@ const SiteViews = (() => {
     MediaViews.homeMural(document.getElementById('home-mural'));
   }
 
-  // ------------------------------------------------------------------ torneios públicos
+  // ------------------------------------------------------------------ torneios e competições (públicos)
+
+  /*
+   * Página pública "Torneios e competições": o que está acontecendo ou vai começar e o histórico
+   * dos torneios que já acabaram, separados por modalidade. Do torneio encerrado o público vê só
+   * o principal: campeão, vice, 3º lugar, os melhores atletas e os destaques das equipes.
+   * O resto (todos os jogos, estatísticas, relatório em PDF) fica com quem organizou e com a ADM.
+   */
+  let publicCache = [];
+  let publicSport = '';
 
   async function publicTournaments(view) {
-    view.innerHTML = page('Torneios', 'Campeonatos publicados na plataforma.', '<div id="pub-list" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"><p class="text-ink-500">Carregando...</p></div>');
+    view.innerHTML = page('Torneios e competições', 'Campeonatos em andamento e o histórico dos que já aconteceram, por modalidade.', '<div id="pub-list"><p class="text-ink-500">Carregando...</p></div>');
     const box = document.getElementById('pub-list');
     try {
-      const list = await Store.publicList();
-      box.innerHTML = list.length ? list.map((t) => tournamentCard(t, '#/p/' + t.id)).join('') : `<div class="sm:col-span-2 lg:col-span-3">${UI.empty('Nenhum torneio publicado ainda', Store.isRemote() ? 'Quando um organizador publicar um torneio, ele aparece aqui.' : 'No modo local, aparecem aqui os torneios deste aparelho marcados como públicos.')}</div>`;
+      publicCache = await Store.publicList();
+      if (publicSport && !publicCache.some((t) => UI.sportOf(t).id === publicSport)) publicSport = '';
+      renderPublicList();
     } catch (err) {
       box.innerHTML = `<p class="text-red-600">${esc(err.message)}</p>`;
     }
+  }
+
+  function filterPublicSport(sportId) {
+    publicSport = sportId || '';
+    renderPublicList();
+  }
+
+  // Encerrado: tem o resultado guardado ou a situação "encerrado".
+  const isDone = (t) => !!t.summary || t.status === 'encerrado';
+
+  function renderPublicList() {
+    const box = document.getElementById('pub-list');
+    if (!box) return;
+    if (!publicCache.length) {
+      box.innerHTML = UI.empty('Nenhum torneio publicado ainda', Store.isRemote() ? 'Quando um organizador publicar um torneio, ele aparece aqui.' : 'No modo local, aparecem aqui os torneios deste aparelho marcados como públicos.');
+      return;
+    }
+    const sports = [];
+    publicCache.forEach((t) => { const s = UI.sportOf(t); if (!sports.some((x) => x.id === s.id)) sports.push(s); });
+    const list = publicCache.filter((t) => !publicSport || UI.sportOf(t).id === publicSport);
+    const current = list.filter((t) => !isDone(t));
+    const done = list.filter(isDone).sort((a, b) => String(finishedOn(b)).localeCompare(String(finishedOn(a))));
+    const chip = (id, label) => `<button type="button" class="chip-filter ${publicSport === id ? 'active' : ''}" data-action="pubSport" data-arg="${esc(id)}" aria-pressed="${publicSport === id}">${label}</button>`;
+    const bySport = {};
+    done.forEach((t) => { const id = UI.sportOf(t).id; (bySport[id] = bySport[id] || []).push(t); });
+    box.innerHTML = `
+      ${sports.length > 1 ? `<div class="flex flex-wrap gap-2 mb-6" role="group" aria-label="Modalidade">${chip('', 'Todas')}${sports.map((s) => chip(s.id, s.emoji + ' ' + esc(s.name))).join('')}</div>` : ''}
+      ${current.length ? `<h2 class="font-display text-xl font-bold text-navy-800 mb-3">Em andamento e próximos</h2>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-10">${current.map((t) => tournamentCard(t, '#/p/' + t.id)).join('')}</div>` : ''}
+      <h2 class="font-display text-xl font-bold text-navy-800 mb-1">Torneios realizados</h2>
+      <p class="text-sm text-ink-500 mb-4">Campeão, vice, 3º lugar, melhores atletas e destaques de cada torneio.</p>
+      ${done.length ? Object.keys(bySport).map((id) => {
+        const s = UI.sportOf({ sport: id });
+        return `<section class="mb-8"><h3 class="font-display text-lg font-bold text-navy-700 mb-3">${s.emoji} ${esc(s.name)}</h3>
+          <div class="grid lg:grid-cols-2 gap-4">${bySport[id].map(resultCard).join('')}</div></section>`;
+      }).join('') : `<p class="text-sm text-ink-500">${publicSport ? 'Nenhum torneio desta modalidade terminou ainda.' : 'Nenhum torneio terminou ainda.'}</p>`}`;
+  }
+
+  function finishedOn(t) {
+    return (t.summary && t.summary.finishedAt) || t.startDate || '';
+  }
+
+  // Cartão do histórico com o resultado principal de um torneio encerrado.
+  function resultCard(t) {
+    const s = UI.sportOf(t);
+    const sum = t.summary;
+    return `<article class="card p-5">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h4 class="font-display text-lg font-bold text-navy-800 leading-tight">${esc(t.name)}</h4>
+          <p class="mt-1 text-xs text-ink-500">${esc(s.name)} · ${esc(t.category || 'Livre')}${t.startDate ? ' · ' + UI.date(t.startDate) : ''}${t.location ? ' · ' + esc(t.location) : ''}</p>
+        </div>
+        <a href="#/p/${esc(t.id)}" class="btn-xs shrink-0">Abrir</a>
+      </div>
+      ${sum ? summaryBlocks(sum, true) : '<p class="mt-3 text-sm text-ink-500">Resultado na página do torneio.</p>'}
+    </article>`;
+  }
+
+  /*
+   * Pódio, melhores atletas e destaques das equipes de um torneio encerrado.
+   * compact: versão do cartão do histórico (até 4 prêmios e 3 destaques).
+   */
+  function summaryBlocks(sum, compact) {
+    const podium = (sum.podium || []).slice().sort((a, b) => a.place - b.place);
+    const best = (sum.best || []).slice(0, compact ? 4 : 20);
+    const highlights = (sum.highlights || []).slice(0, compact ? 3 : 20);
+    const num = (v) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+    const placeLabel = { 1: 'Campeão', 2: 'Vice', 3: '3º lugar' };
+    return `
+      <ul class="mt-4 space-y-1.5" aria-label="Pódio">${podium.map((p) => `<li class="flex items-center gap-2 text-sm"><span class="text-xl w-7 text-center">${UI.placeMedal(p.place)}</span><span class="w-16 text-xs font-bold uppercase tracking-wide text-ink-400">${placeLabel[p.place] || p.place + 'º'}</span><b class="text-navy-800 truncate">${esc(p.name)}</b></li>`).join('')}</ul>
+      ${best.length ? `<p class="mt-4 text-xs font-bold uppercase tracking-wide text-brand-600">Melhores atletas</p>
+        <ul class="mt-1 space-y-1 text-sm text-ink-600">${best.map((b) => `<li><span aria-hidden="true">${esc(b.icon || '')}</span> ${esc(b.label)}: <b class="text-navy-800">${esc(b.player)}</b>${b.team ? ` <span class="text-ink-400">(${esc(b.team)})</span>` : ''}${compact ? '' : ` · ${num(b.value)} ${esc(b.unit || '')}`}</li>`).join('')}</ul>` : ''}
+      ${highlights.length ? `<p class="mt-4 text-xs font-bold uppercase tracking-wide text-brand-600">Destaques das equipes</p>
+        <ul class="mt-1 space-y-1 text-sm text-ink-600">${highlights.map((h) => `<li><span aria-hidden="true">${esc(h.icon || '')}</span> ${esc(h.label)}: <b class="text-navy-800">${esc(h.team)}</b>${compact ? '' : ` · ${esc(h.value)}`}</li>`).join('')}</ul>` : ''}`;
   }
 
   function tournamentCard(t, href) {
@@ -566,6 +650,7 @@ const SiteViews = (() => {
       </div>` : ''}
       ${can('eventos') ? `<div class="card p-6 mt-4">
         <h2 class="font-display text-lg font-bold text-navy-800">Torneios e pagamentos</h2>
+        <p class="mt-1 text-sm text-ink-500">Toque em Abrir para ver tudo de qualquer torneio: equipes, comissão técnica, jogos, estatísticas, relatório em PDF e certificados.</p>
         <div id="admin-list" class="mt-3 text-sm text-ink-500">Carregando...</div>
       </div>` : ''}`);
     if (can('mural')) MediaViews.loadAdminMural();
@@ -683,7 +768,7 @@ const SiteViews = (() => {
       const rows = res.tournaments || [];
       box.innerHTML = rows.length ? `<div class="overflow-x-auto"><table class="tbl"><thead><tr><th>Torneio</th><th>Organizador</th><th>Inscritos</th><th>Valor</th><th>Pago</th><th>Situação</th><th></th></tr></thead><tbody>
         ${rows.map((r) => `<tr><td><b>${esc(r.nome)}</b><div class="text-xs text-ink-400">${esc(UI.sport(r.esporte).name)} · ${esc(r.categoria)}</div></td><td>${esc(r.organizador)}<div class="text-xs text-ink-400">${esc(r.contato || '')}</div></td><td>${r.unidades}</td><td>${money(r.valor)}</td><td>${money(r.valorPago)}</td><td>${esc(({ gratis: 'Grátis', isento: 'Isento', pago: 'Pago', teste: 'Em teste', pendente: 'Pendente' })[r.pagamento] || r.pagamento)}</td>
-          <td class="whitespace-nowrap"><button class="btn-xs" data-action="adminBilling" data-arg="${esc(r.id)}|pago">Marcar pago</button> <button class="btn-xs" data-action="adminBilling" data-arg="${esc(r.id)}|isento">Isentar</button> <button class="btn-xs" data-action="adminBilling" data-arg="${esc(r.id)}|pendente">Pendente</button></td></tr>`).join('')}
+          <td class="whitespace-nowrap"><a class="btn-xs" href="#/adm/t/${esc(r.id)}" title="Ver tudo do torneio, relatório em PDF e certificados">Abrir</a> <button class="btn-xs" data-action="adminBilling" data-arg="${esc(r.id)}|pago">Marcar pago</button> <button class="btn-xs" data-action="adminBilling" data-arg="${esc(r.id)}|isento">Isentar</button> <button class="btn-xs" data-action="adminBilling" data-arg="${esc(r.id)}|pendente">Pendente</button></td></tr>`).join('')}
       </tbody></table></div>` : 'Nenhum torneio cadastrado ainda.';
     } catch (err) {
       box.innerHTML = `<span class="text-red-600">${esc(err.message)}</span>`;
@@ -708,5 +793,5 @@ const SiteViews = (() => {
       <p class="mt-1 text-xs text-ink-500">${be ? `Com eventos deste tamanho, ${be} evento(s) pago(s) por mês cobrem o custo fixo.` : ''} Impostos não estão incluídos (dependem de como você formalizar a empresa).</p>`;
   }
 
-  return { saveAthleteData, privacy, loadAdminTeam, adminTeamSave, adminTeamRemove, trialBanner, documentBanner, checkDocument, showDocumentInUse, loadAdminOrganizers, loadAdminPayouts, adminPayout, adminConfirmPay, adminReceipt, home, publicTournaments, pricingPage, simulate, login, dashboard, athletesList, athlete, ranking, admin, loadAdminList, profit, page, tournamentCard };
+  return { saveAthleteData, privacy, loadAdminTeam, adminTeamSave, adminTeamRemove, trialBanner, documentBanner, checkDocument, showDocumentInUse, loadAdminOrganizers, loadAdminPayouts, adminPayout, adminConfirmPay, adminReceipt, home, publicTournaments, filterPublicSport, summaryBlocks, pricingPage, simulate, login, dashboard, athletesList, athlete, ranking, admin, loadAdminList, profit, page, tournamentCard };
 })();

@@ -132,7 +132,7 @@ const MediaViews = (() => {
   function arbitrosTab(t, readOnly) {
     const refs = t.referees || [];
     const owner = !readOnly && Store.premium(t);
-    const tools = owner ? `<div class="flex flex-wrap items-center justify-between gap-3 mb-4"><p class="text-sm text-ink-500">Nome, foto e uma descrição de cada árbitro do evento.</p><button class="btn-primary" data-action="editReferee">+ Árbitro</button></div>` : (!readOnly ? lockedNote('O cadastro de árbitros') : '');
+    const tools = owner ? `<div class="flex flex-wrap items-center justify-between gap-3 mb-4"><p class="text-sm text-ink-500">Árbitros, assistentes (bandeiras), mesários e apontadores do evento: nome, função, foto e descrição. Valem também para os certificados.</p><button class="btn-primary" data-action="editReferee">+ Árbitro</button></div>` : (!readOnly ? lockedNote('O cadastro de árbitros') : '');
     if (!refs.length) return tools + UI.empty('Nenhum árbitro cadastrado', owner ? 'Cadastre a arbitragem do evento para aparecer na página pública.' : 'A organização ainda não publicou a arbitragem.');
     return `${tools}<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">${refs.map((r) => `
       <div class="card p-5 flex gap-4">
@@ -153,7 +153,8 @@ const MediaViews = (() => {
     UI.modal(id ? 'Editar árbitro' : 'Novo árbitro', `
       <form data-form="referee" data-id="${esc(r.id)}" data-tid="${esc(c.t.id)}" class="space-y-1">
         <label class="field"><span>Nome</span><input name="name" required value="${esc(r.name)}" class="input" /></label>
-        <label class="field"><span>Função</span><input name="role" value="${esc(r.role)}" class="input" placeholder="Ex.: Árbitro principal, mesário, apontador" /></label>
+        <label class="field"><span>Função</span><input name="role" value="${esc(r.role)}" class="input" list="referee-roles" placeholder="Ex.: Árbitro(a) principal, assistente (bandeira), mesário(a)" /></label>
+        <datalist id="referee-roles">${TournamentCertificate.REFEREE_ROLES.map((x) => `<option value="${esc(x)}"></option>`).join('')}</datalist>
         ${TournamentViews.fileSlot('refPhoto', 'Foto', r.photo, 'avatar', '')}
         <label class="field"><span>Descrição</span><textarea name="description" rows="3" class="input" placeholder="Experiência, federação, certificações...">${esc(r.description)}</textarea></label>
         <div class="pt-3 flex justify-end"><button class="btn-primary">Salvar</button></div>

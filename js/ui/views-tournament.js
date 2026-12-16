@@ -317,36 +317,59 @@ const TournamentViews = (() => {
 
   // ------------------------------------------------------------------ página do torneio
 
-  function availableTabs(t, readOnly) {
+  /*
+   * Três visões do mesmo torneio:
+   *   organizer  quem criou o evento: vê e edita tudo;
+   *   admin      administração da plataforma (permissão Eventos): vê tudo, gera relatório e certificados, não edita;
+   *   public     qualquer pessoa: tudo durante o evento; depois que acaba, só o resultado principal
+   *              (pódio, melhores atletas e destaques), as fotos e, se o organizador liberar, o certificado.
+   */
+  const BASES = { organizer: '#/t/', public: '#/p/', admin: '#/adm/t/' };
+  const C = () => TournamentCertificate;
+
+  function availableTabs(t, mode) {
+    const readOnly = mode !== 'organizer';
+    if (mode === 'public' && (t.matches || []).length && E.isFinished(t)) {
+      const archived = [['resumo', 'Resultado']];
+      if ((t.media || []).length) archived.push(['fotos', 'Fotos e vídeos']);
+      if (C().athletesCanRequest(t)) archived.push(['certificado', 'Meu certificado']);
+      return archived;
+    }
     const tabs = [['resumo', 'Resumo'], ['equipes', UI.sportOf(t).kind === 'dupla' ? 'Duplas' : 'Equipes'], ['jogos', 'Jogos']];
     if (t.format !== 'mata') tabs.push(['classificacao', 'Classificação']);
     if ((t.matches || []).some((m) => m.stage === 'mata')) tabs.push(['chave', 'Chave']);
     tabs.push(['atletas', 'Atletas'], ['destaques', 'Destaques']);
     if (!readOnly || (t.media || []).length) tabs.push(['fotos', 'Fotos e vídeos']);
     if (!readOnly || (t.referees || []).length) tabs.push(['arbitros', 'Árbitros']);
+    if (mode !== 'public') tabs.push(['certificados', 'Certificados']);
     const appReg = RegViews.enabledOnPlatform();
-    if (readOnly && appReg && t.registration && t.registration.enabled) tabs.push(['inscricao', 'Inscrever equipe']);
+    if (mode === 'public' && appReg && t.registration && t.registration.enabled) tabs.push(['inscricao', 'Inscrever equipe']);
     if (!readOnly && ((appReg && t.registration && t.registration.enabled) || (t.teams || []).some((tm) => tm.viaApp))) tabs.push(['inscricoes', 'Inscrições']);
     if (!readOnly) tabs.push(['cobranca', 'Cobrança']);
     return tabs;
   }
 
-  async function show(view, id, tab, readOnly) {
+  // mode: 'organizer', 'public' ou 'admin' (true e false continuam valendo como público e organizador).
+  async function show(view, id, tab, mode) {
+    if (mode === true) mode = 'public';
+    else if (!mode) mode = 'organizer';
+    const readOnly = mode !== 'organizer';
     let t;
-    if (readOnly) {
+    if (mode === 'organizer') {
+      if (!Store.isLogged()) { location.hash = '#/entrar'; return; }
+      t = Store.get(id);
+    } else {
+      if (mode === 'admin' && !Store.can('eventos')) { location.hash = '#/admin'; return; }
       view.innerHTML = '<p class="max-w-6xl mx-auto px-4 py-10 text-ink-500">Carregando torneio...</p>';
-      try { t = await Store.publicGet(id); } catch (err) {
+      try { t = mode === 'admin' ? await Store.adminGet(id) : await Store.publicGet(id); } catch (err) {
         view.innerHTML = SiteViews.page('Torneio', '', UI.empty('Torneio indisponível', err.message));
         return;
       }
-    } else {
-      if (!Store.isLogged()) { location.hash = '#/entrar'; return; }
-      t = Store.get(id);
     }
     if (!t) { view.innerHTML = SiteViews.page('Torneio', '', UI.empty('Torneio não encontrado', 'Ele pode ter sido apagado ou ainda não foi publicado.')); return; }
-    const tabs = availableTabs(t, readOnly);
+    const tabs = availableTabs(t, mode);
     const current = tabs.some(([k]) => k === tab) ? tab : 'resumo';
-    ctx = { t, readOnly, tab: current, base: (readOnly ? '#/p/' : '#/t/') + t.id };
+    ctx = { t, mode, readOnly, admin: mode === 'admin', tab: current, base: BASES[mode] + t.id };
     const s = UI.sportOf(t);
     const banner = t.banner && t.banner.url ? Media.img(t.banner.url, 'Banner do evento ' + t.name, 'w-full h-32 sm:h-56 object-cover', 1600) : '';
     const logo = t.logo && t.logo.url ? Media.img(t.logo.url, 'Logo do evento', 'w-full h-full object-cover rounded-2xl', 256) : s.emoji;
@@ -363,10 +386,13 @@ const TournamentViews = (() => {
                 <p class="mt-1 text-sm text-ink-500">${esc(s.name)} · ${esc((SportsRules.FORMATS[t.format] || {}).name || '')}${t.startDate ? ' · ' + UI.date(t.startDate) : ''}${t.location ? ' · ' + esc(t.location) : ''}</p>
               </div>
             </div>
-            ${readOnly ? (canReport(t, true) ? `<div class="flex flex-wrap gap-2">${reportButton('btn-outline')}</div>` : '') : `<div class="flex flex-wrap gap-2">
+            ${mode === 'public' ? '' : mode === 'admin' ? `<div class="flex flex-wrap items-center gap-2">
+              <span class="chip bg-sun-100">Visão da administração</span>
+              ${canReport(t) ? reportButton('btn-outline') : ''}
+              <a href="#/admin" class="btn-ghost">Voltar à ADM</a></div>` : `<div class="flex flex-wrap gap-2">
               <a href="#/editar/${esc(t.id)}" class="btn-outline">Editar</a>
               <button class="btn-outline" data-action="share">Compartilhar</button>
-              ${canReport(t, false) ? reportButton('btn-outline') : ''}
+              ${canReport(t) ? reportButton('btn-outline') : ''}
               <button class="btn-ghost text-red-600" data-action="deleteTournament">Excluir</button></div>`}
           </div>
           <nav class="mt-6 -mb-px flex gap-1 overflow-x-auto no-scrollbar" aria-label="Seções do torneio">
@@ -393,14 +419,14 @@ const TournamentViews = (() => {
   function schedulePoll() {
     clearTimeout(pollTimer);
     pollTimer = null;
-    if (!ctx || !ctx.readOnly || !Store.isRemote()) return;
+    if (!ctx || ctx.mode !== 'public' || !Store.isRemote()) return;
     const anyLive = (ctx.t.matches || []).some(LiveScore.isLive);
     pollTimer = setTimeout(pollPublic, anyLive ? POLL_LIVE_MS : POLL_IDLE_MS);
   }
 
   async function pollPublic() {
     const mine = ctx;
-    if (!mine || !mine.readOnly || (location.hash || '').indexOf(mine.base) !== 0) return;
+    if (!mine || mine.mode !== 'public' || (location.hash || '').indexOf(mine.base) !== 0) return;
     const modalOpen = !!(document.getElementById('modal-root') || {}).innerHTML;
     if (!document.hidden && !modalOpen) {
       try {
@@ -419,17 +445,21 @@ const TournamentViews = (() => {
     if (!body || !ctx) return;
     const renderers = { resumo, equipes, jogos, classificacao, chave, atletas, destaques, cobranca,
       fotos: (t) => MediaViews.fotosTab(t, ctx.readOnly), arbitros: (t) => MediaViews.arbitrosTab(t, ctx.readOnly),
-      inscricao: (t) => RegViews.publicTab(t), inscricoes: (t) => RegViews.organizerTab(t) };
+      inscricao: (t) => RegViews.publicTab(t), inscricoes: (t) => RegViews.organizerTab(t),
+      certificados: (t) => CertViews.organizerTab(t, ctx.admin), certificado: (t) => CertViews.publicTab(t) };
     body.innerHTML = (renderers[ctx.tab] || resumo)(ctx.t);
     if (ctx.tab === 'inscricao') RegViews.afterPublic(ctx.t);
     if (ctx.tab === 'inscricoes') RegViews.afterOrganizer(ctx.t);
     if (ctx.tab === 'cobranca') afterBilling(ctx.t);
   }
 
+  // Quem criou o evento e a administração veem tudo (relatório completo, certificados de todos).
+  const fullAccess = () => !!ctx && ctx.mode !== 'public';
+
   function refresh() {
     if (!ctx) return;
     const view = document.getElementById('view');
-    show(view, ctx.t.id, ctx.tab, ctx.readOnly);
+    show(view, ctx.t.id, ctx.tab, ctx.mode);
   }
 
   function commit(t) {
@@ -465,14 +495,14 @@ const TournamentViews = (() => {
   // Responsável e inscrição. Os contatos aparecem ao público só se o organizador deixou.
   function responsibleCard(t, s) {
     const r = t.responsible || {};
-    const showContacts = !ctx.readOnly || r.showPublic !== false;
+    const showContacts = fullAccess() || r.showPublic !== false;
     const digits = (v) => String(v || '').replace(/\D/g, '');
     const wa = digits(r.whatsapp);
     const waLink = wa ? 'https://wa.me/' + (wa.length <= 11 ? '55' + wa : wa) : '';
     const fee = (t.registration && t.registration.fee) || t.entryFee;
     const lines = [];
     if (fee) lines.push(`<p><b>Inscrição:</b> ${money(fee)} por ${esc(s.teamLabel.toLowerCase())}</p>`);
-    if (ctx.readOnly && RegViews.status(t).open) lines.push(`<a href="${ctx.base}/inscricao" class="btn-primary mt-3">Inscrever equipe pelo app</a>`);
+    if (ctx.mode === 'public' && RegViews.status(t).open) lines.push(`<a href="${ctx.base}/inscricao" class="btn-primary mt-3">Inscrever equipe pelo app</a>`);
     if (r.name) lines.push(`<p class="mt-1"><b>Responsável:</b> ${esc(r.name)}</p>`);
     if (showContacts && r.phone) lines.push(`<p class="mt-1">📞 <a class="underline" href="tel:${esc(digits(r.phone))}">${esc(r.phone)}</a></p>`);
     if (showContacts && waLink) lines.push(`<p class="mt-1">💬 <a class="underline" href="${esc(waLink)}" target="_blank" rel="noopener">WhatsApp ${esc(r.whatsapp)}</a></p>`);
@@ -484,6 +514,7 @@ const TournamentViews = (() => {
   }
 
   function resumo(t) {
+    if (ctx.mode === 'public' && (t.matches || []).length && E.isFinished(t)) return archivedResumo(t);
     const s = UI.sportOf(t);
     const games = (t.matches || []).filter((m) => m.status !== 'bye' && m.home && m.away);
     const done = games.filter((m) => m.status === 'encerrado').length;
@@ -494,7 +525,7 @@ const TournamentViews = (() => {
     const progress = games.length ? Math.round((done / games.length) * 100) : 0;
     return `
       ${champion ? podium(t, places) : ''}
-      ${champion && canReport(t, ctx.readOnly) ? `<div class="card p-5 mt-4 flex flex-wrap items-center justify-between gap-3">
+      ${champion && canReport(t) ? `<div class="card p-5 mt-4 flex flex-wrap items-center justify-between gap-3">
         <p class="text-sm text-ink-600"><b class="text-navy-800">Relatório completo do torneio</b><span class="block text-xs text-ink-500">Campeão, classificação, todos os jogos, melhores jogadores e estatísticas em PDF.</span></p>
         ${reportButton('btn-primary')}</div>` : ''}
       <div class="grid lg:grid-cols-3 gap-4 ${champion ? 'mt-4' : ''}">
@@ -507,7 +538,7 @@ const TournamentViews = (() => {
           </div>
           ${liveNow.length ? `<div class="card p-5 border-red-100">
             <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="font-display text-lg font-bold text-navy-800">Ao vivo agora</h2><span class="live-badge">${liveNow.length} ${liveNow.length > 1 ? 'jogos' : 'jogo'}</span></div>
-            ${ctx.readOnly ? liveNote() : ''}
+            ${ctx.mode === 'public' ? liveNote() : ''}
             <div class="mt-3 space-y-2">${liveNow.map((m) => matchCard(t, m)).join('')}</div></div>` : ''}
           <div class="card p-5">
             <h2 class="font-display text-lg font-bold text-navy-800">Próximos jogos</h2>
@@ -528,6 +559,21 @@ const TournamentViews = (() => {
           </div>
           ${responsibleCard(t, s)}
         </div>
+      </div>`;
+  }
+
+  // Página pública de um torneio que já acabou: só o resultado principal, como no histórico.
+  function archivedResumo(t) {
+    const sum = t.summary || E.publicSummary(t);
+    return `
+      ${podium(t, E.placements(t))}
+      <div class="grid lg:grid-cols-3 gap-4 mt-4">
+        <div class="lg:col-span-2 space-y-4">
+          <div class="card p-5"><h2 class="font-display text-lg font-bold text-navy-800">Melhores atletas e destaques</h2>
+            ${sum ? SiteViews.summaryBlocks(Object.assign({}, sum, { podium: [] }), false) : '<p class="mt-2 text-sm text-ink-500">Sem estatísticas lançadas neste torneio.</p>'}</div>
+          ${eventInfo(t)}
+        </div>
+        <div class="space-y-4">${responsibleCard(t, UI.sportOf(t))}</div>
       </div>`;
   }
 
@@ -568,6 +614,7 @@ const TournamentViews = (() => {
         <div class="card p-4 ${ctx.readOnly ? '' : 'card-hover cursor-pointer'}" ${ctx.readOnly ? '' : `data-action="editTeam" data-arg="${esc(tm.id)}"`}>
           <div class="flex items-center justify-between gap-2">${UI.teamBadge(t, tm.id)}${tm.seed ? '<span title="Cabeça de chave">⭐</span>' : ''}</div>
           <p class="mt-2 text-xs text-ink-500 line-clamp-2">${(tm.players || []).length ? (tm.players || []).map((p) => esc((p.number ? '#' + p.number + ' ' : '') + p.name)).join(', ') : 'Sem atletas cadastrados'}</p>
+          ${fullAccess() && (tm.staff || []).length ? `<p class="mt-1 text-xs text-ink-400 line-clamp-2"><b>Comissão:</b> ${tm.staff.map((p) => esc(p.name + (p.role ? ' (' + p.role + ')' : ''))).join(', ')}</p>` : ''}
         </div>`).join('')}</div>`
         : UI.empty('Nenhum(a) ' + label.toLowerCase() + ' ainda', s.kind === 'dupla' ? 'Cadastre as duplas com os dois atletas. Em "Adicionar várias", escreva uma dupla por linha: Ana / Bia.' : 'Cadastre as equipes e, se quiser estatísticas individuais, os atletas de cada uma.', ctx.readOnly ? '' : `<button class="btn-primary" data-action="bulkTeams">Adicionar várias</button>`)}`;
   }
@@ -596,11 +643,34 @@ const TournamentViews = (() => {
         <div id="players-rows" class="space-y-2">${players.map((p) => playerRow(s, p)).join('')}</div>
         ${s.kind === 'dupla' && (s.teamSize || 2) <= 2 ? '' : '<button type="button" class="btn-xs mt-2" data-action="addPlayerRow">+ Atleta</button>'}
         <label class="field mt-3"><span>Colar lista (um atleta por linha, opcional)</span><textarea name="paste" rows="2" class="input" placeholder="10 João Silva&#10;Pedro"></textarea></label>
+        ${s.teamLabel === 'Atleta' ? '' : `<p class="pt-3 text-sm font-bold text-navy-800">Comissão técnica <span class="font-normal text-xs text-ink-400">(opcional; aparece só para você e a ADM e vale para os certificados)</span></p>
+        <div id="staff-rows" class="space-y-2">${(tm.staff || []).map(staffRow).join('')}</div>
+        <button type="button" class="btn-xs mt-2" data-action="addStaffRow">+ Comissão técnica</button>
+        ${roleList('staff-roles', TournamentCertificate.STAFF_ROLES)}`}
         <div class="pt-4 flex flex-wrap gap-2 justify-between">
           ${teamId && !(t.matches || []).length ? '<button type="button" class="btn-ghost text-red-600" data-action="removeTeam" data-arg="' + esc(tm.id) + '">Remover</button>' : '<span></span>'}
           <button class="btn-primary">Salvar</button>
         </div>
       </form>`);
+  }
+
+  // Técnico, auxiliares, preparador físico... (nome e função).
+  function staffRow(p) {
+    const x = p || {};
+    return `<div class="staff-row grid grid-cols-12 gap-2" data-staff-id="${esc(x.id || '')}">
+      <input name="sname" value="${esc(x.name || '')}" class="input col-span-6" placeholder="Nome" aria-label="Nome da comissão técnica" />
+      <input name="srole" value="${esc(x.role || '')}" class="input col-span-6" placeholder="Função (ex.: Técnico(a))" list="staff-roles" aria-label="Função" />
+    </div>`;
+  }
+
+  function addStaffRow() {
+    const box = document.getElementById('staff-rows');
+    if (box) box.insertAdjacentHTML('beforeend', staffRow({}));
+  }
+
+  // Sugestões de função num campo de texto (a pessoa pode escrever outra).
+  function roleList(id, roles) {
+    return `<datalist id="${id}">${roles.map((r) => `<option value="${esc(r)}"></option>`).join('')}</datalist>`;
   }
 
   // Documento e nascimento ficam no cadastro do atleta (privado do organizador), nunca no torneio público.
@@ -670,6 +740,12 @@ const TournamentViews = (() => {
       players.push({ id: E.uid('p'), athleteId: athlete ? athlete.id : null, name, number: m ? m[1] : '', position: '' });
     });
     tm.players = players;
+    const staff = [];
+    formEl.querySelectorAll('.staff-row').forEach((row) => {
+      const name = row.querySelector('[name=sname]').value.trim();
+      if (name) staff.push({ id: row.dataset.staffId || E.uid('cm'), name, role: row.querySelector('[name=srole]').value.trim() });
+    });
+    if (staff.length) tm.staff = staff; else delete tm.staff;
     if (!id) {
       t.teams.push(tm);
       if (t.status === 'rascunho') t.status = 'inscricoes';
@@ -760,7 +836,7 @@ const TournamentViews = (() => {
     const keys = Object.keys(rounds).sort();
     return `
       ${ctx.readOnly ? '' : `<div class="flex flex-wrap items-center justify-between gap-3 mb-4"><p class="text-sm text-ink-500">Toque em um jogo para marcar ao vivo, lançar o placar ou mudar a agenda.</p><button class="btn-outline" data-action="redraw">Refazer sorteio</button></div>`}
-      ${ctx.readOnly && matches.some(LiveScore.isLive) ? liveNote() : ''}
+      ${ctx.mode === 'public' && matches.some(LiveScore.isLive) ? liveNote() : ''}
       ${groupsHtml}
       <div class="space-y-6">${keys.map((k) => {
         const list = rounds[k].list.filter((m) => m.status !== 'bye' || ctx.readOnly === false);
@@ -1222,10 +1298,9 @@ const TournamentViews = (() => {
 
   // ------------------------------------------------------------------ relatório em PDF
 
-  // O organizador gera a qualquer momento depois do sorteio (sai como parcial); o público, só com o torneio encerrado.
-  function canReport(t, readOnly) {
-    if (typeof TournamentReport === 'undefined' || !(t.matches || []).length) return false;
-    return readOnly ? E.isFinished(t) : true;
+  // Só o organizador e a administração, a qualquer momento depois do sorteio (antes do fim sai como parcial).
+  function canReport(t) {
+    return typeof TournamentReport !== 'undefined' && !!(t.matches || []).length && fullAccess();
   }
 
   function reportButton(cls) {
@@ -1310,7 +1385,7 @@ const TournamentViews = (() => {
 
   return {
     form, sportChanged, setPreset, customPointsToggle, regToggle, pickFile, clearFile, openFile, fileSlot, parseItem, submitForm, show, refresh, teamModal, addPlayerRow, saveTeam, removeTeam, bulkTeamsModal, saveBulkTeams,
-    draw, redraw, openMatch, openLive, saveMatch, clearMatch, playerCard, copyFeePix, share, togglePublic, deleteTournament, commit, reportPdf, reportShare,
+    addStaffRow, draw, redraw, openMatch, openLive, saveMatch, clearMatch, playerCard, copyFeePix, share, togglePublic, deleteTournament, commit, reportPdf, reportShare,
     context: () => ctx
   };
 })();

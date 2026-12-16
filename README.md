@@ -98,17 +98,28 @@ Depois de qualquer mudança no `Code.gs`, crie uma **nova implantação** (ou ed
 
 - No torneio, toque em **Relatório em PDF** (no alto da página do torneio ou no card do campeão, na aba Resumo). O arquivo sai pronto para baixar, abrir ou compartilhar no celular.
 - O relatório traz: capa com as logos, campeão, vice e 3º lugar, classificação final, melhores jogadores e prêmios individuais, destaques das equipes, tabelas de classificação, todos os jogos com placar e destaque da partida, estatísticas de cada atleta, equipes com os atletas e a arbitragem. Todas as páginas levam o aviso de direitos da Antero Consultoria e Registro de Marcas.
-- O organizador pode gerar o relatório a qualquer momento: antes do fim, ele sai marcado como **parcial**, com o número de jogos encerrados. Na página pública, o botão só aparece quando todos os jogos estão encerrados.
+- O relatório é só de quem criou o evento e da administração (ADM). O organizador pode gerar a qualquer momento: antes do fim, ele sai marcado como **parcial**, com o número de jogos encerrados. A página pública não tem o botão.
 - O relatório nunca mostra documento nem data de nascimento dos atletas (LGPD).
 - O gerador de PDF fica em `js/vendor/` (jsPDF e jsPDF-AutoTable, bibliotecas de código aberto com licença MIT, que mantêm os avisos de licença dos seus autores) e só é carregado quando alguém toca no botão.
 - Esta parte mudou só os arquivos do site (não mudou o `Code.gs`).
 
-## 10. Arquivos e limites
+## 10. Histórico público, certificados e acesso da ADM
+
+- **Torneios e competições** (menu Torneios): mostra os torneios em andamento e o histórico dos que já acabaram, separados por modalidade, com filtro por esporte. Do torneio encerrado, o público vê só o principal: campeão, vice, 3º lugar, os melhores atletas e os destaques das equipes. Quando o torneio acaba, a página pública dele fica só com o **Resultado**, as fotos e, se o organizador liberar, a aba **Meu certificado**. Tudo o mais (jogos, estatísticas completas, relatório em PDF) fica com quem criou o evento e com a ADM.
+- **Comissão técnica**: na janela de cada equipe, o organizador cadastra técnico, auxiliar, preparador físico e outros, com nome e função. A comissão aparece só para o organizador e para a ADM, entra no relatório em PDF e nos certificados.
+- **Função dos árbitros**: o campo Função sugere árbitro principal, segundo árbitro, assistente (bandeira), juiz de linha, mesário, apontador, cronometrista e delegado.
+- **Certificados** (aba Certificados do torneio): certificado de participação em PDF para atletas, comissão técnica e arbitragem. Gera um, uma equipe inteira ou todos num PDF só (uma página para cada pessoa). Depois que o torneio acaba, o certificado mostra a colocação da equipe (1º, 2º ou 3º) e os prêmios individuais do atleta. Nos ajustes, o organizador escolhe o nome e a função de quem assina, a carga horária (opcional) e se os atletas podem gerar o próprio certificado na página pública.
+- **Enviar na hora**: no celular, o botão **Enviar** abre o menu do aparelho com o PDF anexado (WhatsApp, e-mail...). No computador, baixe o PDF e anexe na conversa ou no e-mail; os botões abrem o WhatsApp e o e-mail com a mensagem pronta.
+- O certificado não leva documento, data de nascimento nem foto (LGPD).
+- **Acesso da ADM**: na ADM, em Torneios e pagamentos, o botão **Abrir** mostra qualquer torneio completo (equipes, comissão técnica, jogos, estatísticas), com o relatório em PDF e os certificados. A ADM vê e gera, mas não edita o torneio do organizador. Precisa da permissão Eventos.
+- Esta parte mudou o `Code.gs` (resultado na lista pública e acesso da ADM) e o `Pricing.gs` (a comissão técnica não vai para a página pública). Cole os dois no Apps Script e publique uma nova versão.
+
+## 11. Arquivos e limites
 
 - Modo local: fotos, logos e regulamentos até 1,2 MB cada, guardados no aparelho. Para vídeos, cole o link do YouTube ou do Google Drive.
 - Modo online: arquivos até 10 MB no Google Drive (comprovantes até 5 MB).
 
-## 11. Pastas do projeto
+## 12. Pastas do projeto
 
 | Pasta / arquivo | O que é |
 |---|---|
@@ -117,11 +128,12 @@ Depois de qualquer mudança no `Code.gs`, crie uma **nova implantação** (ou ed
 | `js/engine.js` | sorteio, tabela de jogos, classificação, chave, destaques, ranking |
 | `js/live.js` | regras da marcação ao vivo (pontos, sets, estatísticas que valem ponto, desfazer) |
 | `js/report.js` | relatório final do torneio em PDF |
+| `js/certificate.js` | certificados de participação em PDF |
 | `js/vendor/` | gerador de PDF (jsPDF e jsPDF-AutoTable, licença MIT dos autores) |
 | `js/pricing.js` | cálculo de preços (idêntico a `apps-script/Pricing.gs`; se mudar um, copie para o outro) |
 | `js/store.js`, `js/api.js` | dados locais ou online |
 | `js/media.js` | fotos, vídeos, PDF e Pix (QR Code) |
-| `js/ui/*` | telas (site, torneio, marcação ao vivo, fotos e árbitros, inscrições) |
+| `js/ui/*` | telas (site, torneio, marcação ao vivo, fotos e árbitros, inscrições, certificados) |
 | `js/config.js` | nome do app, URL do servidor, WhatsApp de cobrança |
 | `js/platform.js` | descobre se o app está no navegador ou nos apps das lojas (lá, esconde o pagamento da taxa) |
 | `js/app.js` | rotas e ligação dos botões e formulários |

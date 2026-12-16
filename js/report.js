@@ -224,7 +224,8 @@
       athletes: athletesTable(t, sport),
       teams: (t.teams || []).map((tm) => ({
         name: tm.name,
-        players: (tm.players || []).map((p) => [p.number || '', p.name || '', p.position || ''])
+        players: (tm.players || []).map((p) => [p.number || '', p.name || '', p.position || '']),
+        staff: (tm.staff || []).filter((p) => p.name).map((p) => [p.name, p.role || ''])
       })),
       referees: (t.referees || []).map((x) => [x.name || '', x.role || ''])
     };
@@ -492,7 +493,7 @@
     const lib = await ensureLibs();
     const model = build(t, o.now);
     const images = o.images || {
-      app: await imageData('assets/img/logo-square.jpg', 300),
+      app: await imageData(api.LOGO, 300),
       event: t.logo && t.logo.url && typeof Media !== 'undefined' ? await imageData(Media.imageSrc(t.logo.url, 300), 300) : null
     };
     const doc = new lib.jsPDF({ unit: 'mm', format: 'a4', compress: o.compress !== false });
@@ -554,6 +555,7 @@
           w.text('Sem atletas cadastrados.', PAGE.margin, w.y + 2);
           w.y += 7;
         }
+        if (tm.staff.length) w.table(['Comissão técnica', 'Função'], tm.staff, { keep: true, styles: { fontSize: 8, cellPadding: 1.3, textColor: COLOR.ink, lineColor: COLOR.line, lineWidth: 0.15 }, headStyles: { fillColor: COLOR.brandLight, textColor: COLOR.navy, fontStyle: 'bold' } });
       });
     }
 
@@ -566,7 +568,8 @@
     return { doc, model };
   }
 
-  const api = { build, createPdf, ensureLibs, pdfText, slug };
+  // Também usados pelos certificados (js/certificate.js).
+  const api = { build, createPdf, ensureLibs, imageData, pdfText, slug, fmtDate, COLOR, APP_NAME, RIGHTS, LOGO: 'assets/img/logo-square.jpg' };
   root.TournamentReport = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
