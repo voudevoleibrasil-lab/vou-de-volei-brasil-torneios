@@ -457,9 +457,9 @@
       const a = sourceTeam(t, m.awaySrc, byId, groupTables);
       const newHome = h.id || null;
       const newAway = a.id || null;
-      if (m.status === 'encerrado' && (m.home !== newHome || m.away !== newAway)) {
+      if ((m.status === 'encerrado' || m.status === 'aovivo') && (m.home !== newHome || m.away !== newAway)) {
         // Um resultado anterior mudou e outro time passou a ocupar esta vaga: o placar antigo deixa de valer.
-        m.status = 'agendado'; m.score = null; m.wo = null; m.stats = {}; m.mvp = null;
+        m.status = 'agendado'; m.score = null; m.wo = null; m.stats = {}; m.mvp = null; delete m.live;
       }
       m.home = newHome;
       m.away = newAway;
@@ -696,7 +696,7 @@
     uid, shuffle, setRules, drawGroups, roundRobin, bracketOrder, buildKnockout, groupQualifiers, generate,
     matchResult, validateSets, standings, groupStandings, leagueStandings, groupsComplete, resolve,
     finalMatch, isFinished, placements, allPlayers, playerTotals, leaders, awards, teamHighlights,
-    teamRanking, athleteProfile, placementPoints, performanceIndex, withDerived, customPoints
+    teamRanking, athleteProfile, placementPoints, performanceIndex, withDerived, customPoints, sportOf
   };
   root.TournamentEngine = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

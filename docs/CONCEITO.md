@@ -21,7 +21,7 @@ Um lugar único onde qualquer organizador cadastra seu torneio, recebe as inscri
 
 Formações por esporte: futebol de campo, society ou fut 5; vôlei em sexteto, quarteto ou trio; areia em dupla, trio ou quarteto; futevôlei em dupla ou trio; beach tennis e tênis em simples ou dupla; basquete 5x5 ou 3x3.
 
-Categorias prontas: Livre, Masculino, Feminino, Misto, Sub-11 a Sub-20 e Master 35+ a 50+. Cada torneio tem uma categoria, e a ficha do atleta separa o desempenho por esporte e categoria.
+Cada torneio tem um naipe (Masculino, Feminino ou Misto) e uma categoria de idade (Sub-10, Sub-13, Sub-15, Sub-17, Sub-19, Sub-21, Adulto, Master 40+, 45+, 50+ e 55+), e a ficha do atleta separa o desempenho por esporte e categoria. Documento, data de nascimento e foto do atleta ficam no cadastro privado do organizador; o app avisa quem está fora da idade da categoria.
 
 ## Regras e destaques por esporte
 
@@ -86,8 +86,10 @@ Os números abaixo são uma **proposta**. Todos podem ser mudados na tela de Adm
 - Equipes com logo, cadastro uma a uma ou em lista colada, atletas com número.
 - Inscrição das equipes pelo app (escondida até a administração ligar), com Pix da plataforma (QR Code e copia e cola), comprovante, aprovação e repasse ao organizador sem a taxa do evento.
 - Sorteio automático, geração de todos os jogos e da chave, lançamento de placar, sets, pênaltis, W.O., agenda, estatísticas e destaque da partida.
+- Marcação ao vivo: placar ponto a ponto com botões grandes, estatística de cada atleta com um toque (a que vale ponto já soma no placar), aviso de fim de set, desfazer e placar ao vivo na página pública.
+- Relatório final em PDF: campeão, pódio, classificação, melhores jogadores, destaques, todos os jogos, estatísticas, equipes e arbitragem, com aviso de relatório parcial antes do fim e sem dados pessoais sensíveis.
 - Classificação, chave, estatísticas de atletas, destaques, pódio, ficha do atleta com evolução e ranking geral.
-- Fotos e vídeos de cada evento para ver e baixar, árbitros com foto e descrição, mural dos eventos e carrossel de fotos na página inicial.
+- Fotos e vídeos de cada evento para ver e baixar, árbitros com foto e descrição, mural dos eventos e mural da plataforma (fotos e vídeos postados pela administração), com carrossel de fotos na página inicial.
 - Cadastro com CPF ou CNPJ do responsável (um teste grátis por documento), aceite da LGPD e da divulgação de imagens, página de privacidade, teste de 10 dias e área de administração dos organizadores.
 - Dados sensíveis visíveis só para o responsável pelo evento; resultados e destaques abertos para todos.
 - Cobrança calculada por evento, com QR Code e Pix copia e cola da plataforma (chave voudevoleibrasil@gmail.com) na aba Cobrança, liberação manual pelo administrador e simulação de lucro.

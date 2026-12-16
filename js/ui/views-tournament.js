@@ -363,9 +363,10 @@ const TournamentViews = (() => {
                 <p class="mt-1 text-sm text-ink-500">${esc(s.name)} · ${esc((SportsRules.FORMATS[t.format] || {}).name || '')}${t.startDate ? ' · ' + UI.date(t.startDate) : ''}${t.location ? ' · ' + esc(t.location) : ''}</p>
               </div>
             </div>
-            ${readOnly ? '' : `<div class="flex flex-wrap gap-2">
+            ${readOnly ? (canReport(t, true) ? `<div class="flex flex-wrap gap-2">${reportButton('btn-outline')}</div>` : '') : `<div class="flex flex-wrap gap-2">
               <a href="#/editar/${esc(t.id)}" class="btn-outline">Editar</a>
               <button class="btn-outline" data-action="share">Compartilhar</button>
+              ${canReport(t, false) ? reportButton('btn-outline') : ''}
               <button class="btn-ghost text-red-600" data-action="deleteTournament">Excluir</button></div>`}
           </div>
           <nav class="mt-6 -mb-px flex gap-1 overflow-x-auto no-scrollbar" aria-label="Seções do torneio">
@@ -375,6 +376,42 @@ const TournamentViews = (() => {
       </section>
       <section class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8" id="tab-body"></section>`;
     renderTab();
+    schedulePoll();
+  }
+
+  // ------------------------------------------------------------------ página pública: placar ao vivo
+
+  const POLL_LIVE_MS = 15000;    // com jogo ao vivo
+  const POLL_IDLE_MS = 60000;    // sem jogo ao vivo (para perceber quando um começa)
+  let pollTimer = null;
+
+  function liveNote() {
+    return `<p class="mt-1 mb-3 text-xs text-ink-500">O placar dos jogos ao vivo atualiza sozinho a cada ${POLL_LIVE_MS / 1000} segundos.</p>`;
+  }
+
+  // Na página pública, busca o torneio de novo de tempos em tempos para mostrar o placar ao vivo.
+  function schedulePoll() {
+    clearTimeout(pollTimer);
+    pollTimer = null;
+    if (!ctx || !ctx.readOnly || !Store.isRemote()) return;
+    const anyLive = (ctx.t.matches || []).some(LiveScore.isLive);
+    pollTimer = setTimeout(pollPublic, anyLive ? POLL_LIVE_MS : POLL_IDLE_MS);
+  }
+
+  async function pollPublic() {
+    const mine = ctx;
+    if (!mine || !mine.readOnly || (location.hash || '').indexOf(mine.base) !== 0) return;
+    const modalOpen = !!(document.getElementById('modal-root') || {}).innerHTML;
+    if (!document.hidden && !modalOpen) {
+      try {
+        const fresh = await Store.publicGet(mine.t.id);
+        if (fresh && ctx === mine && fresh.updatedAt !== mine.t.updatedAt) {
+          mine.t = fresh;
+          renderTab();
+        }
+      } catch (e) { /* sem conexão: tenta de novo na próxima volta */ }
+    }
+    if (ctx === mine) schedulePoll();
   }
 
   function renderTab() {
@@ -399,7 +436,7 @@ const TournamentViews = (() => {
     E.resolve(t);
     const games = (t.matches || []).filter((m) => m.status !== 'bye');
     if (games.length && E.isFinished(t)) t.status = 'encerrado';
-    else if (games.some((m) => m.status === 'encerrado')) t.status = 'andamento';
+    else if (games.some((m) => m.status === 'encerrado' || m.status === LiveScore.LIVE)) t.status = 'andamento';
     else if (t.status === 'encerrado' || t.status === 'andamento') t.status = 'inscricoes';
     Store.save(t);
   }
@@ -451,11 +488,15 @@ const TournamentViews = (() => {
     const games = (t.matches || []).filter((m) => m.status !== 'bye' && m.home && m.away);
     const done = games.filter((m) => m.status === 'encerrado').length;
     const next = (t.matches || []).filter((m) => m.status === 'agendado' && m.home && m.away).slice(0, 4);
+    const liveNow = (t.matches || []).filter(LiveScore.isLive);
     const places = E.placements(t);
     const champion = places.find((p) => p.place === 1);
     const progress = games.length ? Math.round((done / games.length) * 100) : 0;
     return `
       ${champion ? podium(t, places) : ''}
+      ${champion && canReport(t, ctx.readOnly) ? `<div class="card p-5 mt-4 flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm text-ink-600"><b class="text-navy-800">Relatório completo do torneio</b><span class="block text-xs text-ink-500">Campeão, classificação, todos os jogos, melhores jogadores e estatísticas em PDF.</span></p>
+        ${reportButton('btn-primary')}</div>` : ''}
       <div class="grid lg:grid-cols-3 gap-4 ${champion ? 'mt-4' : ''}">
         <div class="lg:col-span-2 space-y-4">
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -464,6 +505,10 @@ const TournamentViews = (() => {
             <div class="stat-box"><span class="stat-value">${done}/${games.length}</span><span class="stat-label">Jogos realizados</span></div>
             <div class="stat-box"><span class="stat-value">${progress}%</span><span class="stat-label">Concluído</span></div>
           </div>
+          ${liveNow.length ? `<div class="card p-5 border-red-100">
+            <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="font-display text-lg font-bold text-navy-800">Ao vivo agora</h2><span class="live-badge">${liveNow.length} ${liveNow.length > 1 ? 'jogos' : 'jogo'}</span></div>
+            ${ctx.readOnly ? liveNote() : ''}
+            <div class="mt-3 space-y-2">${liveNow.map((m) => matchCard(t, m)).join('')}</div></div>` : ''}
           <div class="card p-5">
             <h2 class="font-display text-lg font-bold text-navy-800">Próximos jogos</h2>
             ${next.length ? `<div class="mt-3 space-y-2">${next.map((m) => matchCard(t, m)).join('')}</div>`
@@ -714,7 +759,8 @@ const TournamentViews = (() => {
     });
     const keys = Object.keys(rounds).sort();
     return `
-      ${ctx.readOnly ? '' : `<div class="flex flex-wrap items-center justify-between gap-3 mb-4"><p class="text-sm text-ink-500">Toque em um jogo para lançar o placar, a agenda e as estatísticas.</p><button class="btn-outline" data-action="redraw">Refazer sorteio</button></div>`}
+      ${ctx.readOnly ? '' : `<div class="flex flex-wrap items-center justify-between gap-3 mb-4"><p class="text-sm text-ink-500">Toque em um jogo para marcar ao vivo, lançar o placar ou mudar a agenda.</p><button class="btn-outline" data-action="redraw">Refazer sorteio</button></div>`}
+      ${ctx.readOnly && matches.some(LiveScore.isLive) ? liveNote() : ''}
       ${groupsHtml}
       <div class="space-y-6">${keys.map((k) => {
         const list = rounds[k].list.filter((m) => m.status !== 'bye' || ctx.readOnly === false);
@@ -733,7 +779,8 @@ const TournamentViews = (() => {
   }
 
   function matchCard(t, m) {
-    const sc = scoreText(t, m);
+    const live = LiveScore.isLive(m);
+    const sc = live ? LiveScore.summary(t, m) : scoreText(t, m);
     const r = E.matchResult(t, m);
     const group = m.groupId ? (t.groups || []).find((g) => g.id === m.groupId) : null;
     const when = [m.date ? UI.date(m.date) : '', m.time, m.court].filter(Boolean).join(' · ');
@@ -742,14 +789,16 @@ const TournamentViews = (() => {
     }
     const side = (id, src, isWinner) => `<div class="flex items-center justify-between gap-2 ${isWinner ? 'font-bold' : ''}">${id ? UI.teamBadge(t, id) : `<span class="text-ink-400 italic text-sm">${esc(UI.sourceLabel(t, src))}</span>`}</div>`;
     const clickable = m.home && m.away;
-    return `<div class="match-card ${clickable ? 'cursor-pointer card-hover' : ''}" ${clickable ? `data-action="openMatch" data-arg="${esc(m.id)}"` : ''}>
+    // O organizador volta direto para a marcação de um jogo ao vivo; o público vê o placar.
+    const action = live && !ctx.readOnly ? 'openLive' : 'openMatch';
+    return `<div class="match-card ${live ? 'match-card-live' : ''} ${clickable ? 'cursor-pointer card-hover' : ''}" ${clickable ? `data-action="${action}" data-arg="${esc(m.id)}"` : ''}>
       <div class="flex items-center justify-between gap-2 text-[11px] text-ink-400 font-semibold uppercase tracking-wide">
         <span>Jogo ${UI.matchNumber(t, m)}${group ? ' · ' + esc(group.name) : ''}${m.stage === 'mata' ? ' · ' + esc(m.roundName) : ''}</span>
-        <span>${m.status === 'encerrado' ? '<span class="text-brand-600">Encerrado</span>' : esc(when || 'A agendar')}</span>
+        <span>${live ? '<span class="live-badge live-badge-sm">Ao vivo</span>' : m.status === 'encerrado' ? '<span class="text-brand-600">Encerrado</span>' : esc(when || 'A agendar')}</span>
       </div>
       <div class="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 items-center">
         ${side(m.home, m.homeSrc, r && r.winner === 'home')}
-        <span class="row-span-2 text-center">${sc ? `<span class="font-display text-xl font-extrabold text-navy-800 whitespace-nowrap">${esc(sc.main)}</span>${sc.detail ? `<span class="block text-[11px] text-ink-400">${esc(sc.detail)}</span>` : ''}` : '<span class="text-ink-300 font-bold">vs</span>'}</span>
+        <span class="row-span-2 text-center">${sc ? `<span class="font-display text-xl font-extrabold ${live ? 'text-red-600' : 'text-navy-800'} whitespace-nowrap">${esc(sc.main)}</span>${sc.detail ? `<span class="block text-[11px] text-ink-400">${esc(sc.detail)}</span>` : ''}` : '<span class="text-ink-300 font-bold">vs</span>'}</span>
         ${side(m.away, m.awaySrc, r && r.winner === 'away')}
       </div>
       ${m.mvp ? `<div class="mt-2 text-xs text-ink-500">⭐ ${esc(UI.sportOf(t).mvpLabel || 'Craque da partida')}: <b>${esc((E.allPlayers(t).find((p) => p.id === m.mvp) || {}).name || '')}</b></div>` : ''}
@@ -769,7 +818,7 @@ const TournamentViews = (() => {
 
   function redraw() {
     const t = ctx.t;
-    const played = (t.matches || []).filter((m) => m.status === 'encerrado').length;
+    const played = (t.matches || []).filter((m) => m.status === 'encerrado' || LiveScore.isLive(m)).length;
     UI.confirmBox(played ? `Já existem ${played} jogo(s) com resultado. Refazer o sorteio apaga todos os jogos, placares e estatísticas. Continuar?` : 'Refazer o sorteio? Os jogos atuais serão substituídos.', () => {
       t.matches = []; t.groups = [];
       commit(t);
@@ -786,11 +835,31 @@ const TournamentViews = (() => {
 
   // ------------------------------------------------------------------ jogo: placar, agenda e estatísticas
 
-  function openMatch(id) {
+  function openLive(id) {
+    location.hash = '#/aovivo/' + ctx.t.id + '/' + id;
+  }
+
+  // Caixa do topo do jogo: entrar na marcação ao vivo, ou conferir antes de encerrar.
+  function liveBox(t, m, finishing) {
+    if (m.status === 'encerrado') return '';
+    if (LiveScore.isLive(m)) {
+      return `<div class="rounded-2xl bg-red-50 border border-red-100 p-4 text-sm text-ink-700">
+        <p class="font-bold text-red-700">${finishing ? 'Confira e salve para encerrar' : 'Este jogo está ao vivo'}</p>
+        <p class="mt-1">${finishing ? 'O placar e as estatísticas marcados ao vivo já estão abaixo. Desmarque quem não entrou em quadra, escolha o destaque e toque em Salvar resultado.' : 'Para continuar marcando ponto a ponto, volte à tela ao vivo. Salvar resultado aqui encerra o jogo.'}</p>
+        <a href="#/aovivo/${esc(t.id)}/${esc(m.id)}" class="btn-outline mt-3">${finishing ? '← Voltar ao ao vivo' : '▶ Voltar ao ao vivo'}</a></div>`;
+    }
+    return `<a href="#/aovivo/${esc(t.id)}/${esc(m.id)}" class="live-entry">
+      <span class="text-2xl" aria-hidden="true">▶</span>
+      <span class="text-left"><span class="block font-display font-bold text-base">Marcar ao vivo</span>
+      <span class="block text-xs opacity-85">Placar ponto a ponto e estatísticas de cada atleta com um toque</span></span></a>`;
+  }
+
+  function openMatch(id, options) {
     const t = ctx.t;
     const m = t.matches.find((x) => x.id === id);
     if (!m) return;
     if (ctx.readOnly) { matchDetails(t, m); return; }
+    const finishing = !!(options && options.finishing);
     const s = UI.sportOf(t);
     const rules = E.setRules(t);
     const home = UI.teamOf(t, m.home);
@@ -833,6 +902,8 @@ const TournamentViews = (() => {
     const allP = [home, away].filter(Boolean).flatMap((tm) => (tm.players || []).map((p) => ({ p, tm })));
     UI.modal('Jogo ' + UI.matchNumber(t, m) + (m.roundName ? ' · ' + m.roundName : ''), `
       <form data-form="match" data-id="${esc(m.id)}" class="space-y-4">
+        ${liveBox(t, m, finishing)}
+        ${finishing ? '' : `<p class="text-xs font-bold uppercase tracking-wide text-ink-400">${LiveScore.isLive(m) ? 'Placar marcado até agora' : 'Ou lance o resultado final'}</p>`}
         <div class="grid grid-cols-2 gap-3 text-sm"><div class="text-center">${UI.teamBadge(t, m.home)}</div><div class="text-center">${UI.teamBadge(t, m.away)}</div></div>
         <div>${scoreHtml}</div>
         <label class="field"><span>W.O. (ausência)</span><select name="wo" class="input">
@@ -848,7 +919,7 @@ const TournamentViews = (() => {
         ${statsFor(home)}${statsFor(away)}
         <div id="match-warnings"></div>
         <div class="flex flex-wrap gap-2 justify-between pt-2">
-          <div class="flex gap-2">${m.status === 'encerrado' ? '<button type="button" class="btn-ghost text-red-600" data-action="clearMatch" data-arg="' + esc(m.id) + '">Apagar resultado</button>' : ''}<button type="submit" name="intent" value="schedule" class="btn-outline">Salvar só a agenda</button></div>
+          <div class="flex gap-2">${m.status === 'encerrado' || LiveScore.isLive(m) ? '<button type="button" class="btn-ghost text-red-600" data-action="clearMatch" data-arg="' + esc(m.id) + '">' + (LiveScore.isLive(m) ? 'Zerar jogo' : 'Apagar resultado') + '</button>' : ''}<button type="submit" name="intent" value="schedule" class="btn-outline">Salvar só a agenda</button></div>
           <button type="submit" name="intent" value="finish" class="btn-primary">Salvar resultado</button>
         </div>
       </form>`, { wide: true, noFocus: true });
@@ -902,6 +973,7 @@ const TournamentViews = (() => {
     m.stats = stats;
     m.mvp = d.mvp || null;
     m.status = 'encerrado';
+    LiveScore.clear(m);
     commit(t);
     UI.closeModal();
     refresh();
@@ -910,9 +982,12 @@ const TournamentViews = (() => {
 
   function clearMatch(id) {
     const t = ctx.t;
-    UI.confirmBox('Apagar o resultado deste jogo? Os jogos seguintes do mata-mata que dependem dele também voltam a ficar sem resultado.', () => {
+    const live = LiveScore.isLive(t.matches.find((x) => x.id === id));
+    UI.confirmBox(live ? 'Zerar este jogo? O placar e as estatísticas marcados ao vivo são apagados e o jogo volta a não ter começado.'
+      : 'Apagar o resultado deste jogo? Os jogos seguintes do mata-mata que dependem dele também voltam a ficar sem resultado.', () => {
       const m = t.matches.find((x) => x.id === id);
       m.status = 'agendado'; m.score = null; m.wo = null; m.stats = {}; m.mvp = null;
+      LiveScore.clear(m);
       commit(t);
       UI.closeModal();
       refresh();
@@ -921,7 +996,8 @@ const TournamentViews = (() => {
 
   function matchDetails(t, m) {
     const s = UI.sportOf(t);
-    const sc = scoreText(t, m);
+    const live = LiveScore.isLive(m);
+    const sc = live ? LiveScore.summary(t, m) : scoreText(t, m);
     const players = E.allPlayers(t);
     const rows = Object.keys(m.stats || {}).map((pid) => ({ p: players.find((x) => x.id === pid), st: m.stats[pid] })).filter((x) => x.p && s.playerStats.some((k) => x.st[k.key]));
     UI.modal('Jogo ' + UI.matchNumber(t, m), `
@@ -930,6 +1006,7 @@ const TournamentViews = (() => {
         <div><span class="font-display text-3xl font-extrabold text-navy-800">${sc ? esc(sc.main) : 'vs'}</span>${sc && sc.detail ? `<span class="block text-xs text-ink-400">${esc(sc.detail)}</span>` : ''}</div>
         <div>${UI.teamBadge(t, m.away)}</div>
       </div>
+      ${live ? '<p class="mt-3 text-center"><span class="live-badge">Ao vivo</span></p>' : ''}
       <p class="mt-3 text-center text-sm text-ink-500">${esc([m.roundName, m.date ? UI.date(m.date) : '', m.time, m.court].filter(Boolean).join(' · '))}</p>
       ${m.mvp ? `<p class="mt-4 text-center">⭐ ${esc(UI.sportOf(t).mvpLabel || 'Craque da partida')}: <b>${esc((players.find((p) => p.id === m.mvp) || {}).name || '')}</b></p>` : ''}
       ${rows.length ? `<div class="mt-4 overflow-x-auto"><table class="tbl"><thead><tr><th>Atleta</th>${s.playerStats.map((k) => `<th title="${esc(k.label)}">${esc(k.short)}</th>`).join('')}</tr></thead><tbody>
@@ -1143,6 +1220,58 @@ const TournamentViews = (() => {
 
   // ------------------------------------------------------------------ compartilhar e excluir
 
+  // ------------------------------------------------------------------ relatório em PDF
+
+  // O organizador gera a qualquer momento depois do sorteio (sai como parcial); o público, só com o torneio encerrado.
+  function canReport(t, readOnly) {
+    if (typeof TournamentReport === 'undefined' || !(t.matches || []).length) return false;
+    return readOnly ? E.isFinished(t) : true;
+  }
+
+  function reportButton(cls) {
+    return `<button class="${cls}" data-action="reportPdf">Relatório em PDF</button>`;
+  }
+
+  let lastReport = null; // { url, file }
+
+  async function reportPdf() {
+    const t = ctx.t;
+    UI.modal('Relatório em PDF', '<p class="text-sm text-ink-600" id="report-status">Montando o relatório com todos os jogos e estatísticas...</p>', { noFocus: true });
+    try {
+      const { doc, model } = await TournamentReport.createPdf(t);
+      const blob = doc.output('blob');
+      if (lastReport) URL.revokeObjectURL(lastReport.url);
+      const file = typeof File === 'function' ? new File([blob], model.fileName, { type: 'application/pdf' }) : null;
+      lastReport = { url: URL.createObjectURL(blob), file, name: model.fileName };
+      const canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+      const pages = doc.internal.getNumberOfPages();
+      UI.modal('Relatório em PDF', `
+        <div class="rounded-2xl bg-brand-50 px-4 py-3 text-sm text-navy-800"><b>${esc(model.fileName)}</b><span class="block text-xs text-ink-500">${pages} ${pages === 1 ? 'página' : 'páginas'} · ${model.progress.finished ? 'torneio encerrado' : `parcial: ${model.progress.done} de ${model.progress.total} jogos encerrados`}</span></div>
+        ${model.progress.finished ? '' : '<p class="mt-3 text-xs text-ink-500">O torneio ainda não terminou, então campeão, classificação e prêmios podem mudar. Gere de novo no fim para ter o relatório final.</p>'}
+        <p class="mt-3 text-xs text-ink-500">O relatório não mostra documento, data de nascimento nem foto dos atletas.</p>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <a class="btn-primary" href="${esc(lastReport.url)}" download="${esc(model.fileName)}">Baixar PDF</a>
+          <a class="btn-outline" href="${esc(lastReport.url)}" target="_blank" rel="noopener">Abrir</a>
+          ${canShare ? '<button class="btn-outline" data-action="reportShare">Compartilhar</button>' : ''}
+        </div>`, { noFocus: true });
+    } catch (err) {
+      const box = document.getElementById('report-status');
+      if (box) { box.className = 'text-sm text-red-600'; box.textContent = err.message || 'Não deu para gerar o relatório.'; }
+      else UI.toast(err.message || 'Não deu para gerar o relatório.', 'error');
+    }
+  }
+
+  // Envia o PDF pelo menu do celular (WhatsApp, e-mail, Arquivos...).
+  async function reportShare() {
+    if (!lastReport || !lastReport.file) return;
+    try {
+      await navigator.share({ files: [lastReport.file], title: lastReport.name });
+      UI.closeModal();
+    } catch (err) {
+      if (err && err.name !== 'AbortError') UI.toast('Não deu para compartilhar. Use Baixar PDF.', 'error');
+    }
+  }
+
   function share() {
     const t = ctx.t;
     const { released, due } = billingInfo(t);
@@ -1181,7 +1310,7 @@ const TournamentViews = (() => {
 
   return {
     form, sportChanged, setPreset, customPointsToggle, regToggle, pickFile, clearFile, openFile, fileSlot, parseItem, submitForm, show, refresh, teamModal, addPlayerRow, saveTeam, removeTeam, bulkTeamsModal, saveBulkTeams,
-    draw, redraw, openMatch, saveMatch, clearMatch, playerCard, copyFeePix, share, togglePublic, deleteTournament, commit,
+    draw, redraw, openMatch, openLive, saveMatch, clearMatch, playerCard, copyFeePix, share, togglePublic, deleteTournament, commit, reportPdf, reportShare,
     context: () => ctx
   };
 })();

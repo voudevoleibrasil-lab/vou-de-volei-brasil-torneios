@@ -23,7 +23,8 @@
     [/^#\/novo$/, (m, q) => TournamentViews.form(view(), q)],
     [/^#\/editar\/([\w-]+)$/, (m) => TournamentViews.form(view(), '', m[1])],
     [/^#\/t\/([\w-]+)(?:\/(\w+))?$/, (m) => TournamentViews.show(view(), m[1], m[2], false)],
-    [/^#\/p\/([\w-]+)(?:\/(\w+))?$/, (m) => TournamentViews.show(view(), m[1], m[2], true)]
+    [/^#\/p\/([\w-]+)(?:\/(\w+))?$/, (m) => TournamentViews.show(view(), m[1], m[2], true)],
+    [/^#\/aovivo\/([\w-]+)\/([\w-]+)$/, (m) => LiveViews.show(view(), m[1], m[2])]
   ];
 
   function route() {
@@ -112,10 +113,20 @@
     draw: () => TournamentViews.draw(),
     redraw: () => TournamentViews.redraw(),
     openMatch: (arg) => TournamentViews.openMatch(arg),
+    openLive: (arg) => TournamentViews.openLive(arg),
+    liveStart: () => LiveViews.start(),
+    livePoint: (arg) => LiveViews.point(arg),
+    livePlayer: (arg) => LiveViews.playerSheet(arg),
+    liveStat: (arg) => LiveViews.stat(arg),
+    liveUndo: () => LiveViews.undo(),
+    liveNextSet: () => LiveViews.nextSet(),
+    liveFinish: () => LiveViews.finish(),
     clearMatch: (arg) => TournamentViews.clearMatch(arg),
     playerCard: (arg) => TournamentViews.playerCard(arg),
     copyFeePix: () => TournamentViews.copyFeePix(),
     share: () => TournamentViews.share(),
+    reportPdf: () => TournamentViews.reportPdf(),
+    reportShare: () => TournamentViews.reportShare(),
     deleteTournament: () => TournamentViews.deleteTournament(),
     clearFile: (arg) => TournamentViews.clearFile(arg),
     openFile: (arg) => TournamentViews.openFile(arg),

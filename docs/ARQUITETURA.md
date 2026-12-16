@@ -21,6 +21,7 @@ Cada arquivo expõe um único módulo global. A ordem importa, porque cada módu
 | `js/tailwind.config.js` | (config) | Cores e fontes do visual. |
 | `js/sports.js` | `SportsRules` | Regras de cada esporte: placar, pontos, desempates, estatísticas e prêmios. Só configuração. |
 | `js/engine.js` | `TournamentEngine` | Sorteio, tabela, resultados, classificação, mata-mata e destaques. Não toca na tela; roda também no Node para testes. |
+| `js/report.js` | `TournamentReport` | Relatório final em PDF: monta os dados do relatório (sem documento nem data de nascimento) e desenha o PDF. Carrega `js/vendor/` (jsPDF e jsPDF-AutoTable, licença MIT) só quando alguém pede o relatório. |
 | `js/pricing.js` | `PricingEngine` | Preço de cada evento, teste grátis, taxa de inscrição online, repasse, CPF/CNPJ e Pix da plataforma. **Cópia idêntica** em `apps-script/Pricing.gs`. |
 | `js/api.js` | `Api`, `ApiError` | Chamadas ao Apps Script, com tempo limite e mensagens de erro em português. |
 | `js/media.js` | `Media` | Fotos, PDFs e vídeos (redução de tamanho), Pix copia e cola (BR Code) e QR Code. |

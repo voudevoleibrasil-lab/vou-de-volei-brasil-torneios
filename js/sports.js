@@ -39,8 +39,13 @@
     return result.winner === 'home' ? { home: 2, away: lose } : { home: lose, away: 2 };
   }
 
+  /*
+   * Estatísticas de cada atleta. Na marcação ao vivo, uma estatística também mexe no placar:
+   * countsAsPoint (e pointValue) ou livePoints somam para a própria equipe;
+   * liveOpponentPoints soma para o adversário (o erro no vôlei vira ponto do outro lado).
+   */
   const FOOTBALL_STATS = [
-    { key: 'gols', label: 'Gols', short: 'G', weight: 3 },
+    { key: 'gols', label: 'Gols', short: 'G', weight: 3, livePoints: 1 },
     { key: 'assistencias', label: 'Assistências', short: 'A', weight: 2 },
     { key: 'defesas', label: 'Defesas difíceis (goleiro)', short: 'DEF', weight: 1.5 },
     { key: 'amarelos', label: 'Cartões amarelos', short: 'CA', weight: -1 },
@@ -58,7 +63,7 @@
     { key: 'bloqueios', label: 'Pontos de bloqueio', short: 'BLQ', weight: 1.2, countsAsPoint: true },
     { key: 'aces', label: 'Aces (pontos de saque)', short: 'ACE', weight: 1.2, countsAsPoint: true },
     { key: 'defesas', label: 'Defesas', short: 'DEF', weight: 0.5 },
-    { key: 'erros', label: 'Erros', short: 'ERR', weight: -0.5 }
+    { key: 'erros', label: 'Erros', short: 'ERR', weight: -0.5, liveOpponentPoints: 1 }
   ];
 
   const VOLLEY_AWARDS = [

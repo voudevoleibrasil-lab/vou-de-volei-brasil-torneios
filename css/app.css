@@ -102,3 +102,36 @@ body { background: #fbfdfc; }
 /* Textos corridos justificados (títulos, botões, tabelas e linhas centralizadas ficam como estão). */
 #view :where(p:not(.text-center, .text-right), li, label span.block) { text-align: justify; -webkit-hyphens: auto; hyphens: auto; }
 #view .text-center p, #view .text-center li, #view td p, #view th p, #view button p { text-align: inherit; }
+
+/* Marcação ao vivo: botões grandes para usar com o celular na beira da quadra. */
+.live-badge { display: inline-flex; align-items: center; gap: .4rem; padding: .25rem .65rem; border-radius: 999px; background: #dc2626; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.live-badge::before { content: ''; width: .45rem; height: .45rem; border-radius: 999px; background: #fff; animation: live-pulse 1.2s ease-in-out infinite; }
+.live-badge-sm { padding: .1rem .5rem; font-size: 10px; }
+@keyframes live-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+.live-side { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 1rem .75rem; border-radius: 1.5rem; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .08); min-width: 0; }
+.live-logo { display: inline-flex; align-items: center; justify-content: center; width: 3.25rem; height: 3.25rem; border-radius: 1rem; overflow: hidden; background: #fff; color: #fff; font-weight: 800; font-size: 13px; }
+.live-score { font-family: Outfit, system-ui, sans-serif; font-weight: 800; font-size: clamp(4rem, 18vw, 7rem); line-height: 1; margin: .5rem 0 .75rem; font-variant-numeric: tabular-nums; }
+.live-plus { width: 100%; min-height: 4rem; border-radius: 1.1rem; background: var(--green); color: #fff; font-family: Outfit, system-ui, sans-serif; font-weight: 800; font-size: 1.6rem; box-shadow: 0 12px 24px -14px rgba(22, 149, 74, .9); transition: transform .08s ease, background .15s; touch-action: manipulation; }
+.live-plus:active { transform: scale(.96); background: #13793e; }
+.live-chip { padding: .3rem .7rem; border-radius: 999px; background: rgba(255, 255, 255, .1); font-size: 12px; font-weight: 700; }
+.live-chip-now { background: var(--sun); color: #021a35; }
+.live-banner { margin-top: 1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .9rem 1rem; border-radius: 1.1rem; background: var(--sun); color: #021a35; }
+.live-banner p { text-align: left; }
+.live-banner-go { padding: .7rem 1.1rem; border-radius: .9rem; background: #021a35; color: #fff; font-weight: 800; white-space: nowrap; }
+.live-banner-finish { background: var(--green); }
+.live-tool { min-height: 3.25rem; border-radius: 1rem; background: rgba(255, 255, 255, .1); color: #fff; font-weight: 800; touch-action: manipulation; }
+.live-tool:disabled { opacity: .35; }
+.live-tool-finish { background: #fff; color: #021a35; }
+.live-start { padding: 1.1rem 2.2rem; border-radius: 1.25rem; background: var(--green); color: #fff; font-family: Outfit, system-ui, sans-serif; font-size: 1.4rem; font-weight: 800; box-shadow: 0 16px 30px -16px rgba(22, 149, 74, .9); }
+.live-player { width: 100%; display: flex; align-items: center; gap: .75rem; padding: .6rem .75rem; min-height: 3.4rem; border-radius: 1rem; border: 1px solid #e8eef3; background: #fff; transition: background .15s; touch-action: manipulation; }
+.live-player:active { background: #ecfdf3; }
+.live-number { display: inline-flex; align-items: center; justify-content: center; width: 2.2rem; height: 2.2rem; border-radius: .7rem; background: var(--navy); color: #fff; font-weight: 800; font-size: 14px; flex-shrink: 0; }
+.live-count { padding: .05rem .4rem; border-radius: .4rem; background: #eef4fb; color: #063b74; font-size: 11px; font-weight: 700; }
+.live-stat { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; min-height: 4.2rem; padding: .7rem .8rem; border-radius: 1rem; background: #eef4fb; color: #063b74; text-align: left; touch-action: manipulation; }
+.live-stat:active { transform: scale(.97); }
+.live-stat-good { background: #16954a; color: #fff; }
+.live-stat-bad { background: #fee2e2; color: #991b1b; }
+.live-stat-count { position: absolute; top: .45rem; right: .55rem; min-width: 1.5rem; padding: 0 .35rem; border-radius: 999px; background: rgba(255, 255, 255, .85); color: #021a35; font-size: 12px; font-weight: 800; text-align: center; }
+.live-entry { display: flex; align-items: center; gap: .9rem; padding: .9rem 1rem; border-radius: 1.1rem; background: var(--green); color: #fff; box-shadow: 0 12px 24px -14px rgba(22, 149, 74, .9); }
+.live-entry:hover { background: #13793e; }
+.match-card-live { border-color: #fecaca; box-shadow: 0 0 0 2px rgba(220, 38, 38, .12); }

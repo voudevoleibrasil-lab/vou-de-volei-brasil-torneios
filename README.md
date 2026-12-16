@@ -1,6 +1,6 @@
 # Vou de Vôlei Brasil – Plataforma de Torneios
 
-App (PWA para celular + site responsivo) para organizar torneios de futebol, futsal, vôlei de quadra, vôlei de areia, futevôlei, beach tennis, tênis, basquete e carimba: inscrições (também pelo app, opção escondida que a administração liga, com Pix da plataforma e repasse ao organizador), sorteio automático de grupos e chaves, jogos, classificação, chaveamento, estatísticas por atleta, craque da partida, destaques, fotos e vídeos, árbitros, mural de eventos, ranking de equipes e cobrança por evento.
+App (PWA para celular + site responsivo) para organizar torneios de futebol, futsal, vôlei de quadra, vôlei de areia, futevôlei, beach tennis, tênis, basquete e carimba: inscrições (também pelo app, opção escondida que a administração liga, com Pix da plataforma e repasse ao organizador), sorteio automático de grupos e chaves, jogos com marcação ao vivo (placar ponto a ponto e estatísticas de cada atleta com um toque), classificação, chaveamento, estatísticas por atleta, craque da partida, destaques, fotos e vídeos, árbitros, mural de eventos, ranking de equipes e cobrança por evento.
 
 O conceito completo e a proposta de preços estão em `docs/CONCEITO.md`. O mapa do código está em `docs/ARQUITETURA.md`, e o passo a passo para publicar na Google Play e na App Store está em `docs/PUBLICAR-NAS-LOJAS.md`. O guia ilustrado, editável no Word, para deixar tudo pronto do zero está em `docs/GUIA-ILUSTRADO-PASSO-A-PASSO.docx`.
 
@@ -73,22 +73,55 @@ Depois de qualquer mudança no `Code.gs`, crie uma **nova implantação** (ou ed
 - O app não move dinheiro sozinho: os Pix (de entrada e de repasse) são feitos por você, fora do app. A aba **Repasses** da planilha guarda cada repasse registrado.
 - No modo online, os dados ficam na aba **Inscricoes** da planilha e os comprovantes numa pasta privada do Drive. Ao excluir um torneio, as inscrições dele também são apagadas.
 
-## 7. Arquivos e limites
+## 7. Categorias, cadastro dos atletas e mural
+
+- Na criação do torneio, escolha o **naipe** (Masculino, Feminino ou Misto) e a **categoria de idade** (Sub-10, Sub-13, Sub-15, Sub-17, Sub-19, Sub-21, Adulto, Master 40+, 45+, 50+ e 55+), em todos os esportes. Para várias categorias no mesmo evento, crie um torneio para cada uma. O ranking filtra por naipe e por idade.
+- Em cada atleta da equipe há campos para o **documento** (CPF ou RG) e a **data de nascimento**. A idade conta como a que o atleta completa no ano do torneio. Quem estiver fora da categoria ganha o aviso "fora da idade" (o app avisa, não bloqueia).
+- A **foto do atleta** é enviada pelo organizador na página do atleta (Atletas › nome › Cadastro do atleta).
+- Documento, nascimento e foto ficam só no cadastro privado do organizador (aba **Atletas** da planilha): só ele e a administração veem. Nunca aparecem nas páginas públicas. Para menores, guarde a autorização do responsável.
+- **Mural da plataforma:** em **Administração › Mural** você põe fotos (várias de uma vez) e vídeos (link do YouTube ou do Drive) com legenda. Eles aparecem no Mural e no carrossel da página inicial. Pessoas da equipe da administração precisam da permissão **Mural** marcada.
+- Esta versão mudou o `Code.gs`: cole o arquivo novo no Apps Script e faça **Implantar › Gerenciar implantações › editar › Nova versão** (o link /exec continua o mesmo).
+
+## 8. Marcação ao vivo dos jogos
+
+- Na aba **Jogos**, toque no jogo e em **Marcar ao vivo**. Na tela ao vivo, toque em **Começar a marcar**.
+- **Placar:** o botão **+1** de cada lado soma um ponto (gol, ponto ou game, conforme o esporte). No basquete há **+1, +2 e +3**. O **−1 corrigir** tira um ponto.
+- **Atletas:** toque no atleta e na estatística (ataque, bloqueio, ace, gol, cesta, rebote...). Quando a estatística vale ponto, o placar anda sozinho: não precisa tocar no +1. No vôlei, o **erro** de um atleta já dá o ponto ao adversário.
+- **Sets:** quando o set chega ao fim pela regra do torneio (25 com 2 de vantagem, tie-break de 15, games no tênis...), aparece o aviso com o botão para começar o próximo set. **Fechar set** encerra o set antes, se preciso.
+- **Desfazer** volta o último lance (placar e estatística juntos), um de cada vez. O histórico mostra os últimos lances com o horário.
+- Tudo é salvo a cada toque. A tela fica acesa enquanto a marcação está aberta (nos aparelhos que permitem). Sem internet, o placar fica no aparelho e vai para o servidor no próximo toque.
+- A página pública mostra **Ao vivo agora** e o placar do jogo, que atualiza sozinho a cada 15 segundos.
+- **Encerrar jogo** abre a confirmação já preenchida: desmarque quem não entrou em quadra, escolha o destaque da partida e toque em **Salvar resultado**. Só então o jogo entra na tabela, na classificação e nos destaques. **Zerar jogo** apaga o que foi marcado ao vivo.
+- Esta parte mudou só os arquivos do site (não mudou o `Code.gs`).
+
+## 9. Relatório final em PDF
+
+- No torneio, toque em **Relatório em PDF** (no alto da página do torneio ou no card do campeão, na aba Resumo). O arquivo sai pronto para baixar, abrir ou compartilhar no celular.
+- O relatório traz: capa com as logos, campeão, vice e 3º lugar, classificação final, melhores jogadores e prêmios individuais, destaques das equipes, tabelas de classificação, todos os jogos com placar e destaque da partida, estatísticas de cada atleta, equipes com os atletas e a arbitragem. Todas as páginas levam o aviso de direitos da Antero Consultoria e Registro de Marcas.
+- O organizador pode gerar o relatório a qualquer momento: antes do fim, ele sai marcado como **parcial**, com o número de jogos encerrados. Na página pública, o botão só aparece quando todos os jogos estão encerrados.
+- O relatório nunca mostra documento nem data de nascimento dos atletas (LGPD).
+- O gerador de PDF fica em `js/vendor/` (jsPDF e jsPDF-AutoTable, bibliotecas de código aberto com licença MIT, que mantêm os avisos de licença dos seus autores) e só é carregado quando alguém toca no botão.
+- Esta parte mudou só os arquivos do site (não mudou o `Code.gs`).
+
+## 10. Arquivos e limites
 
 - Modo local: fotos, logos e regulamentos até 1,2 MB cada, guardados no aparelho. Para vídeos, cole o link do YouTube ou do Google Drive.
 - Modo online: arquivos até 10 MB no Google Drive (comprovantes até 5 MB).
 
-## 8. Pastas do projeto
+## 11. Pastas do projeto
 
 | Pasta / arquivo | O que é |
 |---|---|
 | `index.html` | página única do app |
 | `js/sports.js` | regras de cada esporte (pontuação, sets, estatísticas, prêmios) |
 | `js/engine.js` | sorteio, tabela de jogos, classificação, chave, destaques, ranking |
+| `js/live.js` | regras da marcação ao vivo (pontos, sets, estatísticas que valem ponto, desfazer) |
+| `js/report.js` | relatório final do torneio em PDF |
+| `js/vendor/` | gerador de PDF (jsPDF e jsPDF-AutoTable, licença MIT dos autores) |
 | `js/pricing.js` | cálculo de preços (idêntico a `apps-script/Pricing.gs`; se mudar um, copie para o outro) |
 | `js/store.js`, `js/api.js` | dados locais ou online |
 | `js/media.js` | fotos, vídeos, PDF e Pix (QR Code) |
-| `js/ui/*` | telas (site, torneio, fotos e árbitros, inscrições) |
+| `js/ui/*` | telas (site, torneio, marcação ao vivo, fotos e árbitros, inscrições) |
 | `js/config.js` | nome do app, URL do servidor, WhatsApp de cobrança |
 | `js/platform.js` | descobre se o app está no navegador ou nos apps das lojas (lá, esconde o pagamento da taxa) |
 | `js/app.js` | rotas e ligação dos botões e formulários |
