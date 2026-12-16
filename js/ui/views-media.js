@@ -129,12 +129,38 @@ const MediaViews = (() => {
 
   // ------------------------------------------------------------------ árbitros
 
-  function arbitrosTab(t, readOnly) {
+  // Resumo da taxa de arbitragem (só organizador e administração): valor por jogo, quem paga e o total previsto.
+  function refereeFeeCard(t, readOnly) {
+    const rf = TournamentEngine.refereeFee(t);
+    const money = UI.money;
+    const label = UI.sportOf(t).teamLabel.toLowerCase();
+    if (!rf) {
+      return readOnly ? '' : `<div class="card p-5 mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm text-ink-600"><b class="text-navy-800">Taxa de arbitragem</b><span class="block text-xs text-ink-500">Nenhuma taxa informada. Você pode pôr o valor por jogo e quem paga no cadastro do torneio.</span></p>
+        <a class="btn-outline" href="#/editar/${esc(t.id)}">Informar taxa</a></div>`;
+    }
+    const cells = [
+      ['Por jogo', money(rf.perMatch)],
+      rf.perTeam ? ['Cada ' + label + ' paga', money(rf.perTeam) + ' por jogo'] : null,
+      !readOnly && rf.games ? ['Total previsto', `${money(rf.total)} <span class="text-xs font-normal text-ink-500">(${rf.games} jogo${rf.games > 1 ? 's' : ''})</span>`] : null
+    ].filter(Boolean);
+    return `<div class="card p-5 mb-4">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div><h2 class="font-display text-lg font-bold text-navy-800">Taxa de arbitragem</h2><p class="text-sm text-ink-500">${esc(rf.payerLabel)}${rf.note ? '. ' + esc(rf.note) : ''}</p></div>
+        ${readOnly ? '' : `<a class="btn-xs" href="#/editar/${esc(t.id)}">Alterar</a>`}
+      </div>
+      <dl class="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-3">${cells.map(([k, v]) => `<div class="rounded-2xl bg-slate-50 px-4 py-3"><dt class="text-xs font-bold uppercase tracking-wide text-ink-400">${esc(k)}</dt><dd class="mt-1 font-display text-lg font-bold text-navy-800">${v}</dd></div>`).join('')}</dl>
+    </div>`;
+  }
+
+  // mode 'public': a taxa de arbitragem não aparece (as equipes recebem pelo arquivo do evento).
+  function arbitrosTab(t, readOnly, mode) {
     const refs = t.referees || [];
     const owner = !readOnly && Store.premium(t);
     const tools = owner ? `<div class="flex flex-wrap items-center justify-between gap-3 mb-4"><p class="text-sm text-ink-500">Árbitros, assistentes (bandeiras), mesários e apontadores do evento: nome, função, foto e descrição. Valem também para os certificados.</p><button class="btn-primary" data-action="editReferee">+ Árbitro</button></div>` : (!readOnly ? lockedNote('O cadastro de árbitros') : '');
-    if (!refs.length) return tools + UI.empty('Nenhum árbitro cadastrado', owner ? 'Cadastre a arbitragem do evento para aparecer na página pública.' : 'A organização ainda não publicou a arbitragem.');
-    return `${tools}<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">${refs.map((r) => `
+    const fee = mode === 'public' ? '' : refereeFeeCard(t, readOnly);
+    if (!refs.length) return fee + tools + UI.empty('Nenhum árbitro cadastrado', owner ? 'Cadastre a arbitragem do evento para aparecer na página pública.' : 'A organização ainda não publicou a arbitragem.');
+    return `${fee}${tools}<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">${refs.map((r) => `
       <div class="card p-5 flex gap-4">
         <span class="w-20 h-20 shrink-0 rounded-2xl bg-slate-100 overflow-hidden flex items-center justify-center text-3xl">${r.photo && r.photo.url ? Media.img(r.photo.url, r.name, 'w-full h-full object-cover', 300) : '🧑‍⚖️'}</span>
         <div class="min-w-0">
@@ -184,10 +210,19 @@ const MediaViews = (() => {
 
   // ------------------------------------------------------------------ carrossel e mural
 
-  // Fotos de todos os torneios públicos, as mais recentes primeiro.
+  /*
+   * Fotos de todos os torneios públicos, as mais recentes primeiro. Cada foto leva o que a
+   * identifica no carrossel: evento, modalidade, categoria, data, local e a legenda.
+   */
   function photosOf(list, limit) {
     const out = [];
-    list.forEach((t) => (t.photos || (t.media || []).filter((m) => m.type === 'photo')).forEach((m) => out.push({ url: m.url, caption: m.caption, addedAt: m.addedAt || '', tid: t.id, tname: t.name })));
+    list.forEach((t) => {
+      const s = UI.sportOf(t);
+      (t.photos || (t.media || []).filter((m) => m.type === 'photo')).forEach((m) => out.push({
+        url: m.url, caption: m.caption, addedAt: m.addedAt || '', tid: t.id, tname: t.name,
+        sport: s.emoji + ' ' + s.name, category: t.category || '', date: t.startDate || '', location: t.location || ''
+      }));
+    });
     out.sort((a, b) => String(b.addedAt).localeCompare(String(a.addedAt)));
     return out.slice(0, limit || 24);
   }
@@ -195,20 +230,30 @@ const MediaViews = (() => {
   // Fotos que a administração publicou no mural da plataforma, no mesmo formato do carrossel.
   function platformPhotos() {
     return Store.platformMural().filter((m) => m.type === 'photo')
-      .map((m) => ({ url: m.url, caption: m.caption, addedAt: m.addedAt || '', tid: '', tname: APP_CONFIG.appName }));
+      .map((m) => ({ url: m.url, caption: m.caption, addedAt: m.addedAt || '', tid: '', tname: APP_CONFIG.appName, sport: 'Mural da plataforma', date: String(m.addedAt || '').slice(0, 10) }));
+  }
+
+  // Linha que identifica a foto: "⚽ Futebol · Masculino · 12/01/2027 · Arena Central".
+  function photoInfo(p) {
+    return [p.sport, p.category && p.category !== 'Livre' ? p.category : '', p.date ? UI.date(p.date) : '', p.location]
+      .filter(Boolean).map(esc).join(' · ');
   }
 
   function carousel(photos) {
     if (!photos.length) return '';
+    const total = photos.length;
     return `<div class="relative rounded-3xl overflow-hidden bg-navy-900 shadow-card" data-carousel>
       <div class="flex overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth" data-track>
-        ${photos.map((p) => `<a href="${p.tid ? '#/p/' + esc(p.tid) + '/fotos' : '#/mural'}" class="relative shrink-0 w-full snap-center block">
+        ${photos.map((p, i) => `<a href="${p.tid ? '#/p/' + esc(p.tid) + '/fotos' : '#/mural'}" class="relative shrink-0 w-full snap-center block" aria-label="${esc(p.tname + (p.caption ? ': ' + p.caption : ''))}">
           ${Media.img(p.url, p.caption || p.tname, 'w-full h-60 sm:h-[26rem] object-cover', 1600)}
-          <span class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-5 pt-10 pb-4 text-white">
-            <span class="block font-display font-bold text-lg leading-tight">${esc(p.tname)}</span>${p.caption ? `<span class="block text-sm text-white/80">${esc(p.caption)}</span>` : ''}
+          ${total > 1 ? `<span class="absolute top-3 right-3 rounded-full bg-black/55 px-2.5 py-1 text-xs font-bold text-white">${i + 1}/${total}</span>` : ''}
+          <span class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/50 to-transparent px-5 pt-12 pb-4 text-white">
+            <span class="block font-display font-bold text-lg leading-tight">${esc(p.tname)}</span>
+            ${photoInfo(p) ? `<span class="block text-xs font-semibold text-white/85 mt-0.5">${photoInfo(p)}</span>` : ''}
+            ${p.caption ? `<span class="block text-sm text-white/90 mt-1">${esc(p.caption)}</span>` : ''}
           </span></a>`).join('')}
       </div>
-      ${photos.length > 1 ? `<button class="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/85 text-navy-800 text-xl shadow" data-action="carousel" data-arg="-1" aria-label="Anterior">‹</button>
+      ${total > 1 ? `<button class="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/85 text-navy-800 text-xl shadow" data-action="carousel" data-arg="-1" aria-label="Anterior">‹</button>
       <button class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/85 text-navy-800 text-xl shadow" data-action="carousel" data-arg="1" aria-label="Próxima">›</button>` : ''}
     </div>`;
   }
@@ -259,7 +304,7 @@ const MediaViews = (() => {
   }
 
   async function mural(view) {
-    view.innerHTML = SiteViews.page('Mural dos eventos', 'Os torneios publicados e as fotos mais recentes.', '<div id="mural-body"><p class="text-ink-500">Carregando...</p></div>');
+    view.innerHTML = SiteViews.page('Mural dos eventos', 'As fotos passam sozinhas; cada uma mostra de qual evento é, a modalidade, a data e o local.', '<div id="mural-body"><p class="text-ink-500">Carregando...</p></div>');
     const box = document.getElementById('mural-body');
     try {
       const list = await Store.publicList();
@@ -317,7 +362,7 @@ const MediaViews = (() => {
           <button class="btn-outline" data-action="addPlatformVideo">+ Vídeo</button>
         </div>
       </div>
-      <label class="field mt-3"><span>Legenda das próximas fotos (opcional)</span><input id="mural-caption" maxlength="120" class="input" placeholder="Ex.: Final do Torneio de Verão" /></label>
+      <label class="field mt-3"><span>Legenda das próximas fotos (obrigatória: de que evento é, onde e quando)</span><input id="mural-caption" maxlength="120" class="input" placeholder="Ex.: Final do Torneio de Verão · Arena Central · jan/2027" /></label>
       <div id="admin-mural" class="mt-3 text-sm text-ink-500">Carregando...</div>
     </div>`;
   }
@@ -344,6 +389,8 @@ const MediaViews = (() => {
     if (!files.length) return;
     const captionEl = document.getElementById('mural-caption');
     const caption = captionEl ? captionEl.value.trim() : '';
+    // Toda foto do mural precisa dizer de onde é: sem legenda, nada sobe.
+    if (!caption) { UI.toast('Escreva a legenda (de que evento é a foto) antes de escolher as fotos.', 'error'); if (captionEl) captionEl.focus(); return; }
     const items = Store.platformMural().slice();
     let ok = 0;
     for (let i = 0; i < files.length; i++) {

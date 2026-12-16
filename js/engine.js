@@ -631,6 +631,36 @@
     return list.map((x) => ({ label: x.label, icon: x.icon, teamId: x.row.teamId, value: x.value(x.row) }));
   }
 
+  // ---------------------------------------------------------------- taxa de arbitragem
+
+  /*
+   * Taxa de arbitragem que o organizador informa no cadastro do torneio: valor por jogo e quem paga.
+   * paidBy: 'equipes' (dividida entre as duas equipes de cada jogo), 'organizacao' (a organização
+   * paga) ou 'inscricao' (já incluída no valor da inscrição). Jogos = partidas com duas equipes.
+   */
+  const REFEREE_FEE_PAYERS = Object.freeze({
+    equipes: 'Dividida entre as duas equipes de cada jogo',
+    organizacao: 'Paga pela organização do evento',
+    inscricao: 'Já incluída no valor da inscrição'
+  });
+
+  function refereeFee(t) {
+    const cfg = (t && t.refereeFee) || {};
+    const perMatch = Math.max(0, Math.round((Number(cfg.perMatch) || 0) * 100) / 100);
+    if (!perMatch) return null;
+    const paidBy = REFEREE_FEE_PAYERS[cfg.paidBy] ? cfg.paidBy : 'equipes';
+    const games = ((t && t.matches) || []).filter((m) => m.status !== 'bye' && m.home && m.away).length;
+    return {
+      perMatch,
+      paidBy,
+      payerLabel: REFEREE_FEE_PAYERS[paidBy],
+      perTeam: paidBy === 'equipes' ? Math.round((perMatch / 2) * 100) / 100 : 0,
+      games,
+      total: Math.round(perMatch * games * 100) / 100,
+      note: String(cfg.note || '').slice(0, 200)
+    };
+  }
+
   // ---------------------------------------------------------------- histórico público
 
   /*
@@ -718,7 +748,7 @@
   const api = {
     uid, shuffle, setRules, drawGroups, roundRobin, bracketOrder, buildKnockout, groupQualifiers, generate,
     matchResult, validateSets, standings, groupStandings, leagueStandings, groupsComplete, resolve,
-    finalMatch, isFinished, placements, publicSummary, allPlayers, playerTotals, leaders, awards, teamHighlights,
+    finalMatch, isFinished, placements, publicSummary, refereeFee, REFEREE_FEE_PAYERS, allPlayers, playerTotals, leaders, awards, teamHighlights,
     teamRanking, athleteProfile, placementPoints, performanceIndex, withDerived, customPoints, sportOf
   };
   root.TournamentEngine = api;

@@ -175,6 +175,14 @@
     };
   }
 
+  // "R$ 80,00 por jogo, dividida entre as duas equipes de cada jogo · total R$ 1.200,00 (15 jogos)"
+  function refereeFeeLine(rf) {
+    if (!rf) return '';
+    const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    return brl(rf.perMatch) + ' por jogo, ' + rf.payerLabel.charAt(0).toLowerCase() + rf.payerLabel.slice(1)
+      + (rf.games ? ' · total ' + brl(rf.total) + ' (' + rf.games + ' jogo' + (rf.games > 1 ? 's' : '') + ')' : '');
+  }
+
   /*
    * Monta tudo o que o relatório mostra. Não lê tela nem rede.
    * now: data de geração (para testes); sem ela, usa a hora atual.
@@ -197,7 +205,8 @@
       ['Data', dates],
       ['Local', t.location || ''],
       ['Organização', r.name || ''],
-      ['Participantes', (t.teams || []).length + ' ' + sport.teamLabel.toLowerCase() + ((t.teams || []).length === 1 ? '' : 's') + ' · ' + E.allPlayers(t).length + ' atletas']
+      ['Participantes', (t.teams || []).length + ' ' + sport.teamLabel.toLowerCase() + ((t.teams || []).length === 1 ? '' : 's') + ' · ' + E.allPlayers(t).length + ' atletas'],
+      ['Arbitragem', refereeFeeLine(E.refereeFee(t))]
     ].filter((x) => x[1]);
 
     let standings = [];
@@ -295,6 +304,42 @@
     } catch (e) {
       return null; // sem a imagem, o relatório sai do mesmo jeito
     }
+  }
+
+  // Endereço do site sem https:// e sem index.html, para a marca pequena da plataforma nos PDFs.
+  const SITE_FALLBACK = 'voudevoleibrasil-lab.github.io/vou-de-volei-brasil-torneios';
+  function siteAddress(href) {
+    const here = typeof location !== 'undefined' && /^https?:/.test(location.protocol) ? location.origin + location.pathname : '';
+    const clean = String(href || here).replace(/^https?:\/\//, '').replace(/index\.html$/, '').replace(/\/+$/, '');
+    return clean || SITE_FALLBACK;
+  }
+
+  // Desenha a imagem dentro de uma caixa quadrada sem deformar (logos nem sempre são quadradas).
+  function fitImage(doc, img, x, y, box) {
+    if (!img) return false;
+    try {
+      let w = box;
+      let h = box;
+      try {
+        const p = doc.getImageProperties(img.data);
+        if (p && p.width && p.height) {
+          const k = Math.min(box / p.width, box / p.height);
+          w = p.width * k;
+          h = p.height * k;
+        }
+      } catch (e) { /* sem medidas: usa a caixa inteira */ }
+      doc.addImage(img.data, img.format, x + (box - w) / 2, y + (box - h) / 2, w, h);
+      return true;
+    } catch (e) {
+      return false; // imagem inválida: o PDF segue sem ela
+    }
+  }
+
+  // Desenha com transparência (marca d'água). Sem suporte no aparelho, desenha normal.
+  function withOpacity(doc, value, draw) {
+    let set = false;
+    try { if (doc.GState && doc.setGState) { doc.setGState(new doc.GState({ opacity: value })); set = true; } } catch (e) { /* sem transparência */ }
+    try { draw(); } finally { if (set) { try { doc.setGState(new doc.GState({ opacity: 1 })); } catch (e) { /* nada */ } } }
   }
 
   // ------------------------------------------------------------------ desenho do PDF
@@ -569,7 +614,7 @@
   }
 
   // Também usados pelos certificados (js/certificate.js).
-  const api = { build, createPdf, ensureLibs, imageData, pdfText, slug, fmtDate, COLOR, APP_NAME, RIGHTS, LOGO: 'assets/img/logo-square.jpg' };
+  const api = { build, createPdf, ensureLibs, imageData, fitImage, withOpacity, siteAddress, pdfText, slug, fmtDate, COLOR, APP_NAME, RIGHTS, LOGO: 'assets/img/logo-square.jpg' };
   root.TournamentReport = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

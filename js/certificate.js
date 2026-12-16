@@ -187,9 +187,25 @@
     doc.triangle(W - 46, H - 8, W - 54, H - 8, W - 8, H - 54, 'F');
   }
 
-  function drawLogo(doc, img, x, y, size) {
+  /*
+   * Marcas d'água. A evidência é sempre do evento: a logo do evento fica grande e clara no centro
+   * da página e pequena no topo; a plataforma aparece só numa marca pequena no rodapé (logo e site).
+   */
+  function drawEventWatermark(doc, lib, img) {
     if (!img) return;
-    try { doc.addImage(img.data, img.format, x, y, size, size); } catch (e) { /* imagem inválida: segue sem ela */ }
+    const size = 128;
+    lib.withOpacity(doc, 0.09, () => lib.fitImage(doc, img, (W - size) / 2, (H - size) / 2 + 4, size));
+  }
+
+  function drawSiteMark(doc, lib, img, site, y) {
+    const C = lib.COLOR;
+    lib.withOpacity(doc, 0.55, () => lib.fitImage(doc, img, 20, y - 5.5, 7));
+    doc.setTextColor.apply(doc, C.muted);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.5);
+    doc.text(lib.pdfText(lib.APP_NAME), 29, y - 2.2);
+    doc.setFont('helvetica', 'normal');
+    doc.text(lib.pdfText(site), 29, y + 0.9);
   }
 
   function centered(doc, text, y) {
@@ -225,36 +241,37 @@
     const C = lib.COLOR;
     const T = lib.pdfText;
     drawFrame(doc, C);
-    drawLogo(doc, images.app, 60, 16, 24);
-    drawLogo(doc, images.event, W - 84, 16, 24);
+    drawEventWatermark(doc, lib, images.event);
+    // Com logo do evento, ela abre o certificado no topo e o texto desce um pouco.
+    const top = images.event && lib.fitImage(doc, images.event, (W - 26) / 2, 14, 26) ? 14 : 0;
 
     doc.setTextColor.apply(doc, C.navy);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(30);
-    centered(doc, 'CERTIFICADO', 38);
+    centered(doc, 'CERTIFICADO', 38 + top);
     doc.setTextColor.apply(doc, C.brand);
     doc.setFontSize(12);
-    centered(doc, T('DE PARTICIPAÇÃO'), 46);
+    centered(doc, T('DE PARTICIPAÇÃO'), 46 + top);
 
     doc.setTextColor.apply(doc, C.ink);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(12);
-    centered(doc, T(m.intro), 62);
+    centered(doc, T(m.intro), 60 + top);
 
     doc.setTextColor.apply(doc, C.navy);
     doc.setFont('helvetica', 'bold');
     const name = T(m.name);
     fitName(doc, name, 220, 26);
-    centered(doc, name, 76);
+    centered(doc, name, 73 + top);
     doc.setDrawColor.apply(doc, C.sun);
     doc.setLineWidth(0.9);
-    doc.line(W / 2 - 70, 80.5, W / 2 + 70, 80.5);
+    doc.line(W / 2 - 70, 77.5 + top, W / 2 + 70, 77.5 + top);
 
     doc.setTextColor.apply(doc, C.ink);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(13.5);
-    let y = 94;
-    doc.splitTextToSize(T(m.body), 220).slice(0, 5).forEach((line) => { centered(doc, line, y); y += 7.2; });
+    let y = 90 + top;
+    doc.splitTextToSize(T(m.body), 220).slice(0, top ? 4 : 5).forEach((line) => { centered(doc, line, y); y += 7.2; });
     if (m.achievements.length) {
       y += 2;
       doc.setTextColor.apply(doc, C.brand);
@@ -278,8 +295,11 @@
     doc.setFontSize(9);
     if (m.signRole) centered(doc, T(m.signRole), m.signName ? 178.5 : 173.5);
 
-    doc.setFontSize(8);
-    doc.text(T('Emitido em ' + m.issuedAt + ' · ' + lib.APP_NAME), 20, 190);
+    drawSiteMark(doc, lib, images.app, images.site || lib.siteAddress(), 186);
+    doc.setTextColor.apply(doc, C.muted);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.text(T('Emitido em ' + m.issuedAt), 20, 193);
     doc.setFontSize(7);
     centered(doc, T(lib.RIGHTS), 195.5);
   }
@@ -295,8 +315,8 @@
     if (!list || !list.length) throw new Error('Escolha pelo menos uma pessoa.');
     const pdf = await lib.ensureLibs();
     const images = o.images || {
-      app: await lib.imageData(lib.LOGO, 300),
-      event: t.logo && t.logo.url && typeof Media !== 'undefined' ? await lib.imageData(Media.imageSrc(t.logo.url, 300), 300) : null
+      app: await lib.imageData(lib.LOGO, 200),
+      event: t.logo && t.logo.url && typeof Media !== 'undefined' ? await lib.imageData(Media.imageSrc(t.logo.url, 600), 600) : null
     };
     const doc = new pdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape', compress: o.compress !== false });
     const models = list.map((p) => model(t, p, o.now));

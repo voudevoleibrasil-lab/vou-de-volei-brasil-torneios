@@ -1,0 +1,256 @@
+/*
+ * Direitos: © Antero Consultoria e Registro de Marcas. Todos os direitos reservados.
+ *
+ * Arquivo do evento: um cartaz em PDF (A4 em pé, uma página) para o organizador mandar às equipes
+ * logo depois de criar o torneio. Traz o que os times precisam saber para participar: data, local,
+ * inscrição, quem paga a arbitragem (ou se já está inclusa), formato, contatos da organização e o
+ * aviso de levar documento oficial com foto.
+ *
+ * Duas camadas, como o relatório e o certificado:
+ *   model(t)          texto do cartaz (função pura, sem tela; fácil de testar);
+ *   createPdf(t)      desenha o PDF com jsPDF (o mesmo carregado pelo relatório).
+ *
+ * O valor da arbitragem não aparece na página pública do torneio: chega às equipes por este arquivo.
+ * Privacidade (LGPD): nenhum dado de atleta entra no cartaz.
+ */
+(function (root) {
+  'use strict';
+
+  const E = root.TournamentEngine;
+  const Rules = root.SportsRules;
+  const R = () => root.TournamentReport; // carregado antes deste arquivo; usado só na hora de gerar
+
+  const DOCUMENT_NOTICE = 'Todos os atletas devem levar documento oficial com foto (RG, CNH ou outro documento oficial) para confirmar a titularidade no evento.';
+
+  // ------------------------------------------------------------------ textos (sem tela)
+
+  const money = (v) => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const fmtDate = (iso) => R().fmtDate(iso);
+
+  function pageLink(t, href) {
+    const base = href || (typeof location !== 'undefined' && /^https?:/.test(location.protocol) ? location.origin + location.pathname : 'https://' + R().siteAddress() + '/');
+    return base + '#/p/' + t.id;
+  }
+
+  /*
+   * Frase sobre a arbitragem para as equipes. Sempre diz quem paga: as equipes (com o valor)
+   * ou que já está inclusa. Sem taxa informada, avisa que a organização confirma.
+   */
+  function refereeText(t, teamLabel) {
+    const rf = E.refereeFee(t);
+    if (!rf) return { title: 'A confirmar', text: 'A organização informa a arbitragem antes do evento.' };
+    const note = rf.note ? ' ' + rf.note.replace(/\.?$/, '.') : '';
+    if (rf.paidBy === 'equipes') {
+      return {
+        title: 'Paga pelas ' + teamLabel + 's',
+        text: money(rf.perMatch) + ' por jogo, divididos entre as duas ' + teamLabel + 's: ' + money(rf.perTeam) + ' para cada ' + teamLabel + ' por jogo.' + note
+      };
+    }
+    if (rf.paidBy === 'inscricao') return { title: 'Já inclusa', text: 'A arbitragem já está incluída no valor da inscrição.' + note };
+    return { title: 'Já inclusa', text: 'A arbitragem é paga pela organização do evento. As ' + teamLabel + 's não pagam nada à parte.' + note };
+  }
+
+  // Como é cada jogo: sets e pontos, ou tempo de jogo.
+  function gameRule(t, sport) {
+    const st = t.settings || {};
+    if (sport.scoring === 'goals') return st.matchDuration ? 'Tempo de jogo: ' + st.matchDuration : '';
+    const bestOf = Number(st.bestOf) || 0;
+    const pts = Number(st.pointsPerSet) || 0;
+    const unit = sport.sets && sport.sets.unit === 'games' ? 'games' : 'pontos';
+    if (!bestOf) return '';
+    let text = bestOf === 1 ? 'Set único' : 'Melhor de ' + bestOf + ' sets';
+    if (pts) text += ' de ' + pts + ' ' + unit;
+    if (bestOf > 1 && Number(st.tieBreakPoints)) text += ' (desempate de ' + Number(st.tieBreakPoints) + ')';
+    return text;
+  }
+
+  function model(t, options) {
+    const o = options || {};
+    const sport = Rules.forTournament(t);
+    const cat = Rules.categoryOf(t);
+    const teamLabel = sport.teamLabel.toLowerCase();
+    const r = t.responsible || {};
+    const reg = t.registration || {};
+    const fee = Number(reg.fee || t.entryFee) || 0;
+    const dates = t.startDate ? fmtDate(t.startDate) + (t.endDate && t.endDate !== t.startDate ? ' a ' + fmtDate(t.endDate) : '') : 'A definir';
+    const format = (Rules.FORMATS[t.format] || {}).name || '';
+    const contacts = [
+      r.name ? ['Responsável', r.name] : null,
+      r.whatsapp ? ['WhatsApp', r.whatsapp] : null,
+      r.phone && r.phone !== r.whatsapp ? ['Telefone', r.phone] : null,
+      r.email ? ['E-mail', r.email] : null,
+      t.contact ? ['Contato', t.contact] : null
+    ].filter(Boolean);
+    return {
+      fileName: 'arquivo-do-evento-' + R().slug(t.name) + '.pdf',
+      name: t.name || 'Torneio',
+      subtitle: [sport.name + (sport.formation ? ' · ' + sport.formation.label : ''), Rules.categoryLabel(cat.gender, cat.ageGroup)].filter(Boolean).join(' · '),
+      dates,
+      location: t.location || 'A definir',
+      mapsUrl: /^https:\/\//i.test(t.mapsUrl || '') ? t.mapsUrl : '',
+      registration: fee ? money(fee) + ' por ' + teamLabel : 'Gratuita',
+      deadline: reg.deadline ? 'Inscrições até ' + fmtDate(reg.deadline) : '',
+      referee: refereeText(t, teamLabel),
+      format: [format, gameRule(t, sport)].filter(Boolean).join(' · '),
+      notice: DOCUMENT_NOTICE,
+      description: String(t.description || '').trim(),
+      instructions: String(reg.instructions || '').trim(),
+      regulation: !!(t.regulation && t.regulation.url),
+      contacts,
+      link: pageLink(t, o.href),
+      site: R().siteAddress(o.href)
+    };
+  }
+
+  // ------------------------------------------------------------------ desenho do PDF
+
+  const W = 210; // A4 em pé, em milímetros
+  const H = 297;
+  const M = 16;
+
+  // Bloco com rótulo pequeno em cima e texto embaixo. Devolve a altura usada.
+  function block(doc, lib, x, y, width, label, text, opts) {
+    const C = lib.COLOR;
+    const o = opts || {};
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor.apply(doc, o.labelColor || C.brand);
+    doc.text(lib.pdfText(label.toUpperCase()), x, y);
+    doc.setFont('helvetica', o.bold ? 'bold' : 'normal');
+    doc.setFontSize(o.size || 11);
+    doc.setTextColor.apply(doc, o.color || C.ink);
+    const lines = doc.splitTextToSize(lib.pdfText(text), width).slice(0, o.maxLines || 4);
+    const step = (o.size || 11) * 0.45;
+    lines.forEach((line, i) => doc.text(line, x, y + 5.5 + i * step));
+    return 5.5 + lines.length * step + 3;
+  }
+
+  function drawFlyer(doc, m, images) {
+    const lib = R();
+    const C = lib.COLOR;
+    const T = lib.pdfText;
+
+    // Cabeçalho do evento: faixa azul, logo do evento em destaque, nome e esporte.
+    // Sem logo do evento, a faixa fica mais baixa para não sobrar espaço vazio.
+    const hasLogo = !!images.event;
+    const band = hasLogo ? 100 : 62;
+    doc.setFillColor.apply(doc, C.navy);
+    doc.rect(0, 0, W, band, 'F');
+    doc.setFillColor.apply(doc, C.sun);
+    doc.rect(0, band, W, 3, 'F');
+    if (hasLogo) {
+      doc.setFillColor.apply(doc, C.white);
+      doc.roundedRect(W / 2 - 25, 12, 50, 50, 6, 6, 'F');
+      lib.fitImage(doc, images.event, W / 2 - 22, 15, 44);
+    }
+    doc.setTextColor.apply(doc, C.white);
+    doc.setFont('helvetica', 'bold');
+    const name = T(m.name);
+    let size = 26;
+    doc.setFontSize(size);
+    while (size > 15 && doc.getTextWidth(name) > W - 2 * M) { size -= 1; doc.setFontSize(size); }
+    const nameLines = doc.splitTextToSize(name, W - 2 * M).slice(0, 2);
+    let y = hasLogo ? 76 : 30;
+    nameLines.forEach((line) => { doc.text(line, W / 2, y, { align: 'center' }); y += size * 0.42; });
+    doc.setTextColor.apply(doc, C.sun);
+    doc.setFontSize(12);
+    if (m.subtitle) doc.text(T(m.subtitle), W / 2, y + 2, { align: 'center' });
+
+    // Data e local em dois cartões grandes.
+    y = band + 12;
+    const colW = (W - 2 * M - 6) / 2;
+    [['Data', m.dates], ['Local', m.location]].forEach(([label, text], i) => {
+      const x = M + i * (colW + 6);
+      doc.setFillColor.apply(doc, C.navyLight);
+      doc.roundedRect(x, y, colW, 24, 3, 3, 'F');
+      block(doc, lib, x + 5, y + 7, colW - 10, label, text, { bold: true, size: 13, color: C.navy, maxLines: 2 });
+    });
+    if (m.mapsUrl) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor.apply(doc, C.brand);
+      doc.textWithLink(T('Abrir o local no mapa'), M + colW + 6 + 5, y + 21.5, { url: m.mapsUrl });
+    }
+
+    // Inscrição e arbitragem lado a lado: o que cada equipe paga.
+    y = band + 43;
+    const leftH = block(doc, lib, M, y, colW, 'Inscrição', m.registration + (m.deadline ? '. ' + m.deadline + '.' : ''), { bold: true, size: 12, color: C.navy });
+    const refH = block(doc, lib, M + colW + 6, y, colW, 'Arbitragem: ' + m.referee.title, m.referee.text, { size: 10.5, maxLines: 5 });
+    y += Math.max(leftH, refH) + 2;
+    if (m.format) y += block(doc, lib, M, y, W - 2 * M, 'Formato', m.format, { size: 10.5, maxLines: 2 });
+
+    // Aviso do documento com foto, sempre em destaque.
+    const noticeLines = doc.splitTextToSize(T(m.notice), W - 2 * M - 14);
+    const boxH = 12 + noticeLines.length * 5.2;
+    doc.setFillColor.apply(doc, C.sunLight);
+    doc.setDrawColor.apply(doc, C.sun);
+    doc.setLineWidth(0.8);
+    doc.roundedRect(M, y, W - 2 * M, boxH, 3, 3, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor.apply(doc, C.navy);
+    doc.text(T('IMPORTANTE: LEVE DOCUMENTO OFICIAL COM FOTO'), M + 7, y + 7);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10.5);
+    doc.setTextColor.apply(doc, C.ink);
+    noticeLines.forEach((line, i) => doc.text(line, M + 7, y + 13 + i * 5.2));
+    y += boxH + 6;
+
+    // Informações do evento e instruções da organização (o que couber na página).
+    const limit = H - 58;
+    if (m.description && y < limit) y += block(doc, lib, M, y, W - 2 * M, 'Informações do evento', m.description, { size: 10, maxLines: Math.max(1, Math.min(6, Math.floor((limit - y) / 4.5) - 1)) });
+    if (m.instructions && y < limit) y += block(doc, lib, M, y, W - 2 * M, 'Instruções para as equipes', m.instructions, { size: 10, maxLines: Math.max(1, Math.min(4, Math.floor((limit - y) / 4.5) - 1)) });
+
+    // Contatos da organização e página do torneio.
+    y = Math.max(y, H - 56);
+    doc.setDrawColor.apply(doc, C.line);
+    doc.setLineWidth(0.3);
+    doc.line(M, y - 4, W - M, y - 4);
+    const contactText = m.contacts.map(([k, v]) => k + ': ' + v).join('   ·   ') || 'Fale com a organização do evento.';
+    const used = block(doc, lib, M, y, W - 2 * M, 'Organização', contactText, { size: 10, maxLines: 3 });
+    y += used;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor.apply(doc, C.ink);
+    const pageText = (m.regulation ? 'Regulamento, tabela e jogos: ' : 'Tabela e jogos: ');
+    doc.text(T(pageText), M, y + 1);
+    doc.setTextColor.apply(doc, C.brand);
+    doc.textWithLink(T(m.link), M + doc.getTextWidth(T(pageText)) + 1.5, y + 1, { url: m.link });
+
+    // Rodapé: marca pequena da plataforma e direitos.
+    const foot = H - 14;
+    lib.withOpacity(doc, 0.7, () => lib.fitImage(doc, images.app, M, foot - 6, 8));
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor.apply(doc, C.muted);
+    doc.text(T(lib.APP_NAME), M + 10, foot - 2.5);
+    doc.setFont('helvetica', 'normal');
+    doc.text(T(m.site), M + 10, foot + 0.8);
+    doc.setFontSize(6.8);
+    doc.text(T(lib.RIGHTS), W / 2, H - 6, { align: 'center' });
+  }
+
+  /*
+   * Gera o PDF do cartaz. options: { images: { app, event }, href }
+   */
+  async function createPdf(t, options) {
+    const o = options || {};
+    const lib = R();
+    if (!lib) throw new Error('O gerador de PDF não abriu neste aparelho.');
+    const pdf = await lib.ensureLibs();
+    const images = o.images || {
+      app: await lib.imageData(lib.LOGO, 200),
+      event: t.logo && t.logo.url && typeof Media !== 'undefined' ? await lib.imageData(Media.imageSrc(t.logo.url, 400), 400) : null
+    };
+    const m = model(t, o);
+    const doc = new pdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: o.compress !== false });
+    doc.setProperties({ title: lib.pdfText('Arquivo do evento – ' + m.name), subject: 'Informações do evento para as equipes', author: 'Antero Consultoria e Registro de Marcas', creator: lib.APP_NAME });
+    drawFlyer(doc, m, images);
+    return { doc, fileName: m.fileName, model: m };
+  }
+
+  const api = { DOCUMENT_NOTICE, model, refereeText, createPdf };
+  root.TournamentFlyer = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);

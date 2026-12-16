@@ -109,16 +109,26 @@ const SiteViews = (() => {
   // ------------------------------------------------------------------ torneios e competições (públicos)
 
   /*
-   * Página pública "Torneios e competições": o que está acontecendo ou vai começar e o histórico
-   * dos torneios que já acabaram, separados por modalidade. Do torneio encerrado o público vê só
-   * o principal: campeão, vice, 3º lugar, os melhores atletas e os destaques das equipes.
+   * Página pública "Torneios e competições". Primeiro a pessoa escolhe o que quer ver:
+   *   Próximos  torneios em andamento ou que vão começar: nome, esporte, categoria, data, local, equipes;
+   *   Passados  histórico dos que já acabaram, por modalidade: campeão, vice, 3º lugar, os melhores
+   *             atletas e os destaques das equipes.
    * O resto (todos os jogos, estatísticas, relatório em PDF) fica com quem organizou e com a ADM.
+   * A escolha fica no endereço (#/torneios?ver=proximos|passados) para poder ser compartilhada.
    */
+  const PUBLIC_VIEWS = Object.freeze({
+    proximos: { label: 'Próximos', icon: '📅', title: 'Próximos e em andamento', text: 'Torneios que estão acontecendo ou vão começar: data, local, modalidade e equipes.' },
+    passados: { label: 'Passados', icon: '🏆', title: 'Torneios realizados', text: 'Campeão, vice, 3º lugar, melhores atletas e destaques de cada modalidade.' }
+  });
+
   let publicCache = [];
   let publicSport = '';
+  let publicView = '';
 
-  async function publicTournaments(view) {
-    view.innerHTML = page('Torneios e competições', 'Campeonatos em andamento e o histórico dos que já aconteceram, por modalidade.', '<div id="pub-list"><p class="text-ink-500">Carregando...</p></div>');
+  async function publicTournaments(view, query) {
+    const ver = new URLSearchParams(query || '').get('ver');
+    publicView = PUBLIC_VIEWS[ver] ? ver : '';
+    view.innerHTML = page('Torneios e competições', 'Escolha se quer ver os próximos torneios ou os que já aconteceram.', '<div id="pub-list"><p class="text-ink-500">Carregando...</p></div>');
     const box = document.getElementById('pub-list');
     try {
       publicCache = await Store.publicList();
@@ -136,6 +146,7 @@ const SiteViews = (() => {
 
   // Encerrado: tem o resultado guardado ou a situação "encerrado".
   const isDone = (t) => !!t.summary || t.status === 'encerrado';
+  const byStart = (a, b) => String(a.startDate || '9999').localeCompare(String(b.startDate || '9999'));
 
   function renderPublicList() {
     const box = document.getElementById('pub-list');
@@ -144,25 +155,59 @@ const SiteViews = (() => {
       box.innerHTML = UI.empty('Nenhum torneio publicado ainda', Store.isRemote() ? 'Quando um organizador publicar um torneio, ele aparece aqui.' : 'No modo local, aparecem aqui os torneios deste aparelho marcados como públicos.');
       return;
     }
+    const upcoming = publicCache.filter((t) => !isDone(t));
+    const past = publicCache.filter(isDone);
+    const counts = { proximos: upcoming.length, passados: past.length };
+    if (!publicView) { box.innerHTML = viewChooser(counts); return; }
+
+    const pool = publicView === 'passados' ? past : upcoming;
     const sports = [];
-    publicCache.forEach((t) => { const s = UI.sportOf(t); if (!sports.some((x) => x.id === s.id)) sports.push(s); });
-    const list = publicCache.filter((t) => !publicSport || UI.sportOf(t).id === publicSport);
-    const current = list.filter((t) => !isDone(t));
-    const done = list.filter(isDone).sort((a, b) => String(finishedOn(b)).localeCompare(String(finishedOn(a))));
+    pool.forEach((t) => { const s = UI.sportOf(t); if (!sports.some((x) => x.id === s.id)) sports.push(s); });
+    const list = pool.filter((t) => !publicSport || UI.sportOf(t).id === publicSport);
     const chip = (id, label) => `<button type="button" class="chip-filter ${publicSport === id ? 'active' : ''}" data-action="pubSport" data-arg="${esc(id)}" aria-pressed="${publicSport === id}">${label}</button>`;
-    const bySport = {};
-    done.forEach((t) => { const id = UI.sportOf(t).id; (bySport[id] = bySport[id] || []).push(t); });
+    const v = PUBLIC_VIEWS[publicView];
     box.innerHTML = `
+      ${viewTabs(counts)}
+      <h2 class="font-display text-xl font-bold text-navy-800">${esc(v.title)}</h2>
+      <p class="text-sm text-ink-500 mb-4">${esc(v.text)}</p>
       ${sports.length > 1 ? `<div class="flex flex-wrap gap-2 mb-6" role="group" aria-label="Modalidade">${chip('', 'Todas')}${sports.map((s) => chip(s.id, s.emoji + ' ' + esc(s.name))).join('')}</div>` : ''}
-      ${current.length ? `<h2 class="font-display text-xl font-bold text-navy-800 mb-3">Em andamento e próximos</h2>
-        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-10">${current.map((t) => tournamentCard(t, '#/p/' + t.id)).join('')}</div>` : ''}
-      <h2 class="font-display text-xl font-bold text-navy-800 mb-1">Torneios realizados</h2>
-      <p class="text-sm text-ink-500 mb-4">Campeão, vice, 3º lugar, melhores atletas e destaques de cada torneio.</p>
-      ${done.length ? Object.keys(bySport).map((id) => {
-        const s = UI.sportOf({ sport: id });
-        return `<section class="mb-8"><h3 class="font-display text-lg font-bold text-navy-700 mb-3">${s.emoji} ${esc(s.name)}</h3>
-          <div class="grid lg:grid-cols-2 gap-4">${bySport[id].map(resultCard).join('')}</div></section>`;
-      }).join('') : `<p class="text-sm text-ink-500">${publicSport ? 'Nenhum torneio desta modalidade terminou ainda.' : 'Nenhum torneio terminou ainda.'}</p>`}`;
+      ${publicView === 'passados' ? pastList(list) : upcomingList(list)}`;
+  }
+
+  // Primeira tela: dois cartões grandes, Próximos e Passados.
+  function viewChooser(counts) {
+    return `<div class="grid sm:grid-cols-2 gap-4">${Object.keys(PUBLIC_VIEWS).map((id) => {
+      const v = PUBLIC_VIEWS[id];
+      return `<a href="#/torneios?ver=${id}" class="card card-hover p-6 sm:p-8 block" data-view-choice="${id}">
+        <span class="text-4xl" aria-hidden="true">${v.icon}</span>
+        <h2 class="mt-3 font-display text-2xl font-extrabold text-navy-800">${esc(v.label)}</h2>
+        <p class="mt-1 text-sm text-ink-500">${esc(v.text)}</p>
+        <p class="mt-4 text-sm font-bold text-brand-600">${counts[id]} torneio${counts[id] === 1 ? '' : 's'} →</p>
+      </a>`;
+    }).join('')}</div>`;
+  }
+
+  // Abas Próximos | Passados no alto da lista, para trocar sem voltar.
+  function viewTabs(counts) {
+    return `<nav class="flex gap-2 mb-6" aria-label="Ver torneios">${Object.keys(PUBLIC_VIEWS).map((id) => `
+      <a href="#/torneios?ver=${id}" class="chip-filter ${publicView === id ? 'active' : ''}" ${publicView === id ? 'aria-current="page"' : ''}>${PUBLIC_VIEWS[id].icon} ${esc(PUBLIC_VIEWS[id].label)} <span class="opacity-70">(${counts[id]})</span></a>`).join('')}</nav>`;
+  }
+
+  function upcomingList(list) {
+    if (!list.length) return `<p class="text-sm text-ink-500">${publicSport ? 'Nenhum torneio desta modalidade marcado agora.' : 'Nenhum torneio marcado agora.'}</p>`;
+    return `<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">${list.slice().sort(byStart).map((t) => tournamentCard(t, '#/p/' + t.id)).join('')}</div>`;
+  }
+
+  function pastList(list) {
+    if (!list.length) return `<p class="text-sm text-ink-500">${publicSport ? 'Nenhum torneio desta modalidade terminou ainda.' : 'Nenhum torneio terminou ainda.'}</p>`;
+    const bySport = {};
+    list.slice().sort((a, b) => String(finishedOn(b)).localeCompare(String(finishedOn(a))))
+      .forEach((t) => { const id = UI.sportOf(t).id; (bySport[id] = bySport[id] || []).push(t); });
+    return Object.keys(bySport).map((id) => {
+      const s = UI.sportOf({ sport: id });
+      return `<section class="mb-8"><h3 class="font-display text-lg font-bold text-navy-700 mb-3">${s.emoji} ${esc(s.name)}</h3>
+        <div class="grid lg:grid-cols-2 gap-4">${bySport[id].map(resultCard).join('')}</div></section>`;
+    }).join('');
   }
 
   function finishedOn(t) {

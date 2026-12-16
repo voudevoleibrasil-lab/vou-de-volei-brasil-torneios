@@ -10,7 +10,7 @@
 
   const routes = [
     [/^#?\/?$/, () => SiteViews.home(view())],
-    [/^#\/torneios$/, () => SiteViews.publicTournaments(view())],
+    [/^#\/torneios$/, (m, q) => SiteViews.publicTournaments(view(), q)],
     [/^#\/precos$/, () => SiteViews.pricingPage(view())],
     [/^#\/mural$/, () => MediaViews.mural(view())],
     [/^#\/privacidade$/, () => SiteViews.privacy(view())],
@@ -36,11 +36,13 @@
       if (m) {
         fn(m, query || '');
         markNav(path);
+        SiteContact.update(path);
         window.scrollTo(0, 0);
         return;
       }
     }
     SiteViews.home(view());
+    SiteContact.update(path);
   }
 
   // Quem tocou em ADM sem estar logado volta para a ADM depois de entrar.
@@ -128,6 +130,8 @@
     share: () => TournamentViews.share(),
     reportPdf: () => TournamentViews.reportPdf(),
     reportShare: () => TournamentViews.reportShare(),
+    flyerPdf: () => TournamentViews.flyerPdf(),
+    flyerShare: () => TournamentViews.flyerShare(),
     addStaffRow: () => TournamentViews.addStaffRow(),
     certOne: (arg) => CertViews.generateOne(arg),
     certGroup: (arg) => CertViews.generateGroup(arg),
@@ -273,6 +277,7 @@
     document.querySelectorAll('[data-app-name]').forEach((el) => { el.textContent = APP_CONFIG.appName; });
     const yearEl = document.getElementById('copyright-year');
     if (yearEl) yearEl.textContent = String(new Date().getFullYear());
+    SiteContact.mount();
     Store.onSync(syncBadge);
     window.addEventListener('hashchange', route);
     route();

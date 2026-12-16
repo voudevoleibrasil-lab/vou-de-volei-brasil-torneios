@@ -126,11 +126,12 @@ const TournamentViews = (() => {
             <label class="mt-1 flex items-center gap-2 text-sm text-ink-700"><input type="checkbox" name="respShowPublic" ${rp.showPublic !== false ? 'checked' : ''} class="w-4 h-4 accent-brand-600" /> Mostrar estes contatos na página pública do evento</label>
           </div>
           <div class="card p-6">
-            <p class="eyebrow">5. Inscrições</p>
+            <p class="eyebrow">5. Inscrições e arbitragem</p>
             <div class="mt-3 grid sm:grid-cols-2 gap-x-4">
               <label class="field"><span>Valor da inscrição por ${esc(s.teamLabel.toLowerCase())} (R$)</span><input name="entryFee" type="number" min="0" step="0.01" value="${esc(rg.fee || t.entryFee || '')}" class="input" /></label>
               <label class="field"><span>Contato para inscrição (texto livre)</span><input name="contact" value="${esc(t.contact)}" class="input" placeholder="Ex.: falar com a Ana no WhatsApp" /></label>
             </div>
+            ${refereeFeeFields(t)}
             ${RegViews.enabledOnPlatform() || rg.enabled ? `<label class="mt-2 flex items-start gap-3 rounded-2xl border border-brand-200 bg-brand-50/60 p-4">
               <input type="checkbox" name="regEnabled" ${rg.enabled ? 'checked' : ''} ${Store.premium(t) ? '' : 'disabled'} class="mt-1 w-5 h-5 accent-brand-600" data-change="regToggle" />
               <span><b class="text-navy-800">Receber inscrições e pagamentos das equipes pelo app</b>
@@ -267,6 +268,21 @@ const TournamentViews = (() => {
     if (preview) preview.innerHTML = '<span class="text-xs text-ink-400">Nenhum arquivo</span>';
   }
 
+  // Taxa de arbitragem no cadastro do torneio. Os árbitros em si são cadastrados na aba Árbitros.
+  function refereeFeeFields(t) {
+    const rf = t.refereeFee || {};
+    const payers = E.REFEREE_FEE_PAYERS;
+    return `<div class="mt-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+      <p class="font-bold text-navy-800">Arbitragem</p>
+      <div class="mt-2 grid sm:grid-cols-2 gap-x-4">
+        <label class="field"><span>Taxa de arbitragem por jogo (R$)</span><input name="refFee" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(rf.perMatch || '')}" class="input" placeholder="Ex.: 80,00" /></label>
+        <label class="field"><span>Quem paga a arbitragem</span><select name="refFeePaidBy" class="input">${Object.keys(payers).map((k) => `<option value="${k}" ${(rf.paidBy || 'equipes') === k ? 'selected' : ''}>${esc(payers[k])}</option>`).join('')}</select></label>
+        <label class="field sm:col-span-2"><span>Observação sobre a arbitragem (opcional)</span><input name="refFeeNote" maxlength="200" value="${esc(rf.note || '')}" class="input" placeholder="Ex.: pagar ao mesário antes do jogo, em dinheiro ou Pix" /></label>
+      </div>
+      <p class="text-xs text-ink-500">Deixe a taxa em branco se não houver. O valor não aparece na página pública: ele vai para as equipes no <b>arquivo do evento</b>. Os árbitros, bandeiras e mesários são cadastrados na aba <b>Árbitros</b> do torneio, depois de criar.</p>
+    </div>`;
+  }
+
   function parseItem(v) {
     if (!v) return null;
     try { const o = JSON.parse(v); return o && o.url ? o : null; } catch (e) { return null; }
@@ -308,10 +324,15 @@ const TournamentViews = (() => {
       superTieBreak: !!d.superTieBreak, matchDuration: d.matchDuration || '',
       customPoints: !!d.customPoints, winPts: d.winPts, drawPts: d.drawPts, lossPts: d.lossPts
     });
+    const refFee = Math.max(0, Number(String(d.refFee || '').replace(',', '.')) || 0);
+    if (refFee) t.refereeFee = { perMatch: refFee, paidBy: E.REFEREE_FEE_PAYERS[d.refFeePaidBy] ? d.refFeePaidBy : 'equipes', note: String(d.refFeeNote || '').trim().slice(0, 200) };
+    else delete t.refereeFee;
     t.referees = t.referees || [];
     t.media = t.media || [];
     if (formatChanged) { t.matches = []; t.groups = []; UI.toast('O formato mudou: faça o sorteio de novo na aba Jogos.'); }
     Store.save(t);
+    // Torneio novo: ao abrir a página dele, oferece o arquivo do evento para mandar às equipes.
+    if (!id) offerFlyerFor = t.id;
     location.hash = '#/t/' + t.id + (id ? '' : '/equipes');
   }
 
@@ -340,7 +361,7 @@ const TournamentViews = (() => {
     if ((t.matches || []).some((m) => m.stage === 'mata')) tabs.push(['chave', 'Chave']);
     tabs.push(['atletas', 'Atletas'], ['destaques', 'Destaques']);
     if (!readOnly || (t.media || []).length) tabs.push(['fotos', 'Fotos e vídeos']);
-    if (!readOnly || (t.referees || []).length) tabs.push(['arbitros', 'Árbitros']);
+    if (!readOnly || (t.referees || []).length || (mode === 'admin' && E.refereeFee(t))) tabs.push(['arbitros', 'Árbitros']);
     if (mode !== 'public') tabs.push(['certificados', 'Certificados']);
     const appReg = RegViews.enabledOnPlatform();
     if (mode === 'public' && appReg && t.registration && t.registration.enabled) tabs.push(['inscricao', 'Inscrever equipe']);
@@ -388,10 +409,12 @@ const TournamentViews = (() => {
             </div>
             ${mode === 'public' ? '' : mode === 'admin' ? `<div class="flex flex-wrap items-center gap-2">
               <span class="chip bg-sun-100">Visão da administração</span>
+              ${flyerButton('btn-outline')}
               ${canReport(t) ? reportButton('btn-outline') : ''}
               <a href="#/admin" class="btn-ghost">Voltar à ADM</a></div>` : `<div class="flex flex-wrap gap-2">
               <a href="#/editar/${esc(t.id)}" class="btn-outline">Editar</a>
               <button class="btn-outline" data-action="share">Compartilhar</button>
+              ${flyerButton('btn-outline')}
               ${canReport(t) ? reportButton('btn-outline') : ''}
               <button class="btn-ghost text-red-600" data-action="deleteTournament">Excluir</button></div>`}
           </div>
@@ -403,6 +426,7 @@ const TournamentViews = (() => {
       <section class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8" id="tab-body"></section>`;
     renderTab();
     schedulePoll();
+    if (mode === 'organizer' && offerFlyerFor === t.id && typeof TournamentFlyer !== 'undefined') { offerFlyerFor = null; offerFlyer(); }
   }
 
   // ------------------------------------------------------------------ página pública: placar ao vivo
@@ -444,7 +468,7 @@ const TournamentViews = (() => {
     const body = document.getElementById('tab-body');
     if (!body || !ctx) return;
     const renderers = { resumo, equipes, jogos, classificacao, chave, atletas, destaques, cobranca,
-      fotos: (t) => MediaViews.fotosTab(t, ctx.readOnly), arbitros: (t) => MediaViews.arbitrosTab(t, ctx.readOnly),
+      fotos: (t) => MediaViews.fotosTab(t, ctx.readOnly), arbitros: (t) => MediaViews.arbitrosTab(t, ctx.readOnly, ctx.mode),
       inscricao: (t) => RegViews.publicTab(t), inscricoes: (t) => RegViews.organizerTab(t),
       certificados: (t) => CertViews.organizerTab(t, ctx.admin), certificado: (t) => CertViews.publicTab(t) };
     body.innerHTML = (renderers[ctx.tab] || resumo)(ctx.t);
@@ -502,6 +526,9 @@ const TournamentViews = (() => {
     const fee = (t.registration && t.registration.fee) || t.entryFee;
     const lines = [];
     if (fee) lines.push(`<p><b>Inscrição:</b> ${money(fee)} por ${esc(s.teamLabel.toLowerCase())}</p>`);
+    // A taxa de arbitragem só aparece para o organizador e a administração (as equipes recebem pelo arquivo do evento).
+    const rf = fullAccess() ? E.refereeFee(t) : null;
+    if (rf) lines.push(`<p class="mt-1"><b>Arbitragem:</b> ${money(rf.perMatch)} por jogo${rf.perTeam ? ` (${money(rf.perTeam)} para cada ${esc(s.teamLabel.toLowerCase())})` : ''}<span class="block text-xs text-ink-500">${esc(rf.payerLabel)}${rf.note ? '. ' + esc(rf.note) : ''}</span></p>`);
     if (ctx.mode === 'public' && RegViews.status(t).open) lines.push(`<a href="${ctx.base}/inscricao" class="btn-primary mt-3">Inscrever equipe pelo app</a>`);
     if (r.name) lines.push(`<p class="mt-1"><b>Responsável:</b> ${esc(r.name)}</p>`);
     if (showContacts && r.phone) lines.push(`<p class="mt-1">📞 <a class="underline" href="tel:${esc(digits(r.phone))}">${esc(r.phone)}</a></p>`);
@@ -1296,6 +1323,68 @@ const TournamentViews = (() => {
 
   // ------------------------------------------------------------------ compartilhar e excluir
 
+  // ------------------------------------------------------------------ arquivo do evento (cartaz para as equipes)
+
+  let offerFlyerFor = null; // id do torneio recém-criado, para oferecer o arquivo uma vez
+  let lastFlyer = null;     // { url, file, name, title }
+
+  function flyerButton(cls) {
+    return typeof TournamentFlyer === 'undefined' ? '' : `<button class="${cls}" data-action="flyerPdf">Arquivo do evento</button>`;
+  }
+
+  // Logo depois de criar o torneio: um convite curto, com o botão grande para o celular.
+  function offerFlyer() {
+    UI.modal('Torneio criado', `
+      <p class="text-sm text-ink-600">Quer gerar agora o <b>arquivo do evento</b> para mandar às equipes? É um cartaz em PDF com data, local, inscrição, quem paga a arbitragem e o aviso de levar documento oficial com foto.</p>
+      <div class="mt-4 grid gap-2 sm:flex">
+        <button class="btn-primary w-full sm:w-auto" data-action="flyerPdf">Gerar o arquivo do evento</button>
+        <button class="btn-ghost w-full sm:w-auto" data-action="closeModal">Agora não</button>
+      </div>
+      <p class="mt-3 text-xs text-ink-500">Você também encontra o botão <b>Arquivo do evento</b> no alto da página do torneio, quando quiser.</p>`, { noFocus: true });
+  }
+
+  async function flyerPdf() {
+    const t = ctx.t;
+    UI.modal('Arquivo do evento', '<p class="text-sm text-ink-600" id="flyer-status">Montando o arquivo do evento...</p>', { noFocus: true });
+    try {
+      const { doc, fileName, model } = await TournamentFlyer.createPdf(t);
+      const blob = doc.output('blob');
+      if (lastFlyer) URL.revokeObjectURL(lastFlyer.url);
+      const file = typeof File === 'function' ? new File([blob], fileName, { type: 'application/pdf' }) : null;
+      const title = 'Arquivo do evento – ' + model.name;
+      lastFlyer = { url: URL.createObjectURL(blob), file, name: fileName, title };
+      const canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+      const missing = [!t.startDate && 'data', !t.location && 'local', !E.refereeFee(t) && 'taxa de arbitragem'].filter(Boolean);
+      UI.modal('Arquivo do evento pronto', `
+        <div class="rounded-2xl bg-brand-50 px-4 py-3 text-sm text-navy-800"><b>${esc(fileName)}</b><span class="block text-xs text-ink-500">Cartaz em PDF para as equipes · 1 página</span></div>
+        ${missing.length ? `<p class="mt-3 text-xs rounded-xl bg-sun-100 px-3 py-2 text-navy-800">Faltou informar: ${esc(missing.join(', '))}. Toque em <b>Editar</b> no torneio, complete e gere o arquivo de novo.</p>` : ''}
+        <div class="mt-4 grid gap-2 sm:flex sm:flex-wrap">
+          ${canShare ? '<button class="btn-primary w-full sm:w-auto" data-action="flyerShare">Enviar (WhatsApp, e-mail...)</button>' : ''}
+          <a class="${canShare ? 'btn-outline' : 'btn-primary'} w-full sm:w-auto" href="${esc(lastFlyer.url)}" download="${esc(fileName)}">Baixar PDF</a>
+          <a class="btn-outline w-full sm:w-auto" href="${esc(lastFlyer.url)}" target="_blank" rel="noopener">Abrir</a>
+        </div>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <a class="btn-xs" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(title + ': ' + model.link)}">Abrir o WhatsApp</a>
+          <a class="btn-xs" href="mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent('Segue em anexo o arquivo do evento com as informações para as equipes. Tabela e jogos: ' + model.link)}">Abrir o e-mail</a>
+        </div>
+        <p class="mt-3 text-xs text-ink-500">${canShare ? 'No celular, toque em Enviar e escolha o grupo do WhatsApp ou o e-mail: o PDF vai anexado. ' : ''}No computador, baixe o PDF e anexe na conversa ou no e-mail. O valor da arbitragem vai só neste arquivo, não na página pública.</p>`, { noFocus: true });
+    } catch (err) {
+      const box = document.getElementById('flyer-status');
+      if (box) { box.className = 'text-sm text-red-600'; box.textContent = err.message || 'Não deu para gerar o arquivo do evento.'; }
+      else UI.toast(err.message || 'Não deu para gerar o arquivo do evento.', 'error');
+    }
+  }
+
+  async function flyerShare() {
+    if (!lastFlyer || !lastFlyer.file) return;
+    try {
+      await navigator.share({ files: [lastFlyer.file], title: lastFlyer.title });
+      UI.closeModal();
+    } catch (err) {
+      if (err && err.name !== 'AbortError') UI.toast('Não deu para enviar. Use Baixar PDF.', 'error');
+    }
+  }
+
   // ------------------------------------------------------------------ relatório em PDF
 
   // Só o organizador e a administração, a qualquer momento depois do sorteio (antes do fim sai como parcial).
@@ -1385,7 +1474,7 @@ const TournamentViews = (() => {
 
   return {
     form, sportChanged, setPreset, customPointsToggle, regToggle, pickFile, clearFile, openFile, fileSlot, parseItem, submitForm, show, refresh, teamModal, addPlayerRow, saveTeam, removeTeam, bulkTeamsModal, saveBulkTeams,
-    addStaffRow, draw, redraw, openMatch, openLive, saveMatch, clearMatch, playerCard, copyFeePix, share, togglePublic, deleteTournament, commit, reportPdf, reportShare,
+    addStaffRow, draw, redraw, openMatch, openLive, saveMatch, clearMatch, playerCard, copyFeePix, share, togglePublic, deleteTournament, commit, reportPdf, reportShare, flyerPdf, flyerShare,
     context: () => ctx
   };
 })();

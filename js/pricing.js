@@ -230,6 +230,8 @@ var PricingEngine = (function () {
     delete t.ownerId;
     delete t.contactPrivate;
     delete t.registrations;
+    // A taxa de arbitragem é assunto das equipes: chega a elas pelo arquivo do evento, não pela página pública.
+    delete t.refereeFee;
     // A comissão técnica (técnico, auxiliares...) fica só com o organizador e a administração.
     (t.teams || []).forEach(function (tm) { delete tm.contact; delete tm.registrationId; delete tm.staff; });
     if (t.responsible && t.responsible.showPublic === false) t.responsible = { name: t.responsible.name || '', showPublic: false };
