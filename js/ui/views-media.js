@@ -242,8 +242,8 @@ const MediaViews = (() => {
   function carousel(photos) {
     if (!photos.length) return '';
     const total = photos.length;
-    return `<div class="relative rounded-3xl overflow-hidden bg-navy-900 shadow-card" data-carousel>
-      <div class="flex overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth" data-track>
+    return `<div class="relative rounded-3xl overflow-hidden bg-navy-900 shadow-card" data-carousel data-evc>
+      <div class="flex overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth" data-track data-evc-track>
         ${photos.map((p, i) => `<a href="${p.tid ? '#/p/' + esc(p.tid) + '/fotos' : '#/mural'}" class="relative shrink-0 w-full snap-center block" aria-label="${esc(p.tname + (p.caption ? ': ' + p.caption : ''))}">
           ${Media.img(p.url, p.caption || p.tname, 'w-full h-60 sm:h-[26rem] object-cover', 1600)}
           ${total > 1 ? `<span class="absolute top-3 right-3 rounded-full bg-black/55 px-2.5 py-1 text-xs font-bold text-white">${i + 1}/${total}</span>` : ''}
@@ -253,38 +253,20 @@ const MediaViews = (() => {
             ${p.caption ? `<span class="block text-sm text-white/90 mt-1">${esc(p.caption)}</span>` : ''}
           </span></a>`).join('')}
       </div>
-      ${total > 1 ? `<button class="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/85 text-navy-800 text-xl shadow" data-action="carousel" data-arg="-1" aria-label="Anterior">‹</button>
-      <button class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/85 text-navy-800 text-xl shadow" data-action="carousel" data-arg="1" aria-label="Próxima">›</button>` : ''}
+      ${total > 1 ? `<button class="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/85 text-navy-800 text-xl shadow" data-evc-prev aria-label="Anterior">‹</button>
+      <button class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/85 text-navy-800 text-xl shadow" data-evc-next aria-label="Próxima">›</button>` : ''}
     </div>`;
   }
 
-  function step(track, dir) {
-    const w = track.clientWidth || 1;
-    const max = track.scrollWidth - w;
-    let next = track.scrollLeft + dir * w;
-    if (next > max + 4) next = 0;
-    if (next < -4) next = max;
-    if (track.scrollTo) track.scrollTo({ left: next, behavior: 'smooth' }); else track.scrollLeft = next;
-  }
-
+  // Setas antigas (data-action="carousel"): o carrossel único da plataforma faz o passo.
   function carouselStep(dir, el) {
-    const box = el && el.closest('[data-carousel]');
-    const track = box && box.querySelector('[data-track]');
-    if (track) { box.dataset.touched = String(Date.now()); step(track, Number(dir) || 1); }
+    Carousel.step(dir, el);
   }
 
-  // Passa as fotos sozinho a cada 5 segundos (pausa por 10 s depois de um toque).
-  let timer = null;
+  // As fotos passam no mesmo ritmo dos eventos da página inicial (js/carousel.js): 3 s, deslize suave.
   function startAutoplay() {
-    if (timer || typeof window === 'undefined') return;
-    timer = setInterval(() => {
-      if (document.hidden) return;
-      document.querySelectorAll('[data-carousel]').forEach((box) => {
-        if (Date.now() - Number(box.dataset.touched || 0) < 10000) return;
-        const track = box.querySelector('[data-track]');
-        if (track && track.children.length > 1) step(track, 1);
-      });
-    }, 5000);
+    if (typeof window === 'undefined') return;
+    Carousel.mountAll(document);
   }
 
   function muralCard(t) {
@@ -321,18 +303,16 @@ const MediaViews = (() => {
     }
   }
 
-  // Na página inicial: carrossel e os eventos mais recentes, se houver.
+  // Na página inicial: o carrossel de fotos (os eventos já têm o carrossel próprio, logo no alto).
   async function homeMural(el) {
     if (!el) return;
     try {
       const list = await Store.publicList();
       const photos = platformPhotos().concat(photosOf(list, 12)).slice(0, 16);
-      if (!list.length && !photos.length) return;
-      const recent = list.slice(0, 3);
+      if (!photos.length) return;
       el.innerHTML = `<section class="max-w-6xl mx-auto px-4 sm:px-6 py-10">
-        <div class="flex items-end justify-between gap-4 mb-5"><div><p class="eyebrow">Mural</p><h2 class="font-display text-2xl sm:text-3xl font-extrabold text-navy-800">Eventos e fotos</h2></div><a href="#/mural" class="btn-outline">Ver mural</a></div>
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-5"><div><p class="eyebrow">Mural</p><h2 class="font-display text-2xl sm:text-3xl font-extrabold text-navy-800">Fotos dos eventos</h2></div><a href="#/mural" class="btn-outline w-full sm:w-auto">Ver mural</a></div>
         ${carousel(photos)}
-        ${recent.length ? `<div class="${photos.length ? 'mt-6' : ''} grid sm:grid-cols-2 lg:grid-cols-3 gap-4">${recent.map(muralCard).join('')}</div>` : ''}
       </section>`;
       startAutoplay();
     } catch (e) { /* a página inicial funciona sem o mural */ }

@@ -30,8 +30,9 @@ Cada arquivo expõe um único módulo global. A ordem importa, porque cada módu
 | `js/media.js` | `Media` | Fotos, PDFs e vídeos (redução de tamanho), Pix copia e cola (BR Code) e QR Code. |
 | `js/store.js` | `Store` | Dados: localStorage no modo local; no modo online, cópia no aparelho mais envio ao servidor. Também sessão, permissões (`can`) e chamadas da administração. |
 | `js/ui/helpers.js` | `UI` | Texto seguro (`esc`), dinheiro, datas, avisos, janelas de confirmação e formulários. |
-| `js/ui/views-site.js` | `SiteViews` | Início, preços, entrar e cadastro (com CPF/CNPJ), painel do organizador, ranking, ficha do atleta, administração e privacidade. |
+| `js/ui/views-site.js` | `SiteViews` | Início (com o carrossel de próximos eventos e eventos realizados), preços, entrar e cadastro (com CPF/CNPJ), painel do organizador, ranking, ficha do atleta, administração e privacidade. |
 | `js/ui/views-tournament.js` | `TournamentViews` | Criar e gerenciar torneio (equipes e comissão técnica, sorteio, jogos, tabela, chave, atletas, destaques, cobrança). Três visões do mesmo torneio: organizador (`#/t/`), ADM (`#/adm/t/`, vê tudo e não edita) e público (`#/p/`, só o resultado depois que acaba). |
+| `js/carousel.js` | `Carousel` | Carrossel único (eventos da página inicial e fotos do mural): rolagem nativa com encaixe, um cartão a cada 3 s, deslize suave de 0,9 s, pausa com o mouse em cima e 6 s depois de um toque. |
 | `js/ui/views-media.js` | `MediaViews` | Fotos e vídeos do evento, árbitros, mural e carrossel. |
 | `js/ui/views-registration.js` | `RegViews` | Inscrição das equipes pelo app (recurso escondido que a administração liga). |
 | `js/ui/views-certificates.js` | `CertViews` | Aba Certificados (organizador e ADM) e aba Meu certificado (página pública). |

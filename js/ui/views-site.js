@@ -46,6 +46,8 @@ const SiteViews = (() => {
         </div>
       </section>
 
+      <div id="home-events">${homeEventsLoading()}</div>
+
       <section class="max-w-6xl mx-auto px-4 sm:px-6 -mt-2">
         <div class="card p-6 sm:p-8">
           <p class="eyebrow">Esportes</p>
@@ -103,7 +105,130 @@ const SiteViews = (() => {
           </div>
         </div>
       </section>`;
+    homeEvents(document.getElementById('home-events'));
     MediaViews.homeMural(document.getElementById('home-mural'));
+  }
+
+  // ------------------------------------------------------------------ eventos na página inicial (carrossel)
+
+  /*
+   * Logo abaixo do topo da página inicial: dois carrosséis que passam sozinhos a cada 3 segundos
+   * (js/carousel.js, o mesmo padrão do site do escritório).
+   *   Próximos eventos   do mais perto para o mais longe, com o botão de inscrição quando as inscrições
+   *                      pelo app estão abertas, ou o contato do responsável (se ele deixou público).
+   *   Eventos realizados do mais recente para o mais antigo, com campeão e vice.
+   * Só entram os eventos públicos e liberados: a mesma lista de "Eventos esportivos".
+   */
+  const HOME_EVENTS_MAX = 12;
+
+  function homeEventsLoading() {
+    return `<section class="max-w-6xl mx-auto px-4 sm:px-6 pt-10" aria-busy="true"><p class="text-sm text-ink-500">Carregando os eventos...</p></section>`;
+  }
+
+  async function homeEvents(el) {
+    if (!el) return;
+    let list = [];
+    try { list = await Store.publicList(); } catch (e) { el.innerHTML = ''; return; }
+    if (!el.isConnected) return;
+    const upcoming = list.filter((t) => !isDone(t)).sort(byStart).slice(0, HOME_EVENTS_MAX);
+    const past = list.filter(isDone).sort((a, b) => String(finishedOn(b)).localeCompare(String(finishedOn(a)))).slice(0, HOME_EVENTS_MAX);
+    el.innerHTML = `<section class="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-12" id="home-events-section">
+      <p class="eyebrow">Eventos esportivos</p>
+      <h2 class="section-title">Quem vai jogar e quem já jogou.</h2>
+      <p class="mt-2 text-sm text-ink-500 max-w-2xl">Os eventos passam sozinhos. Arraste para o lado para ver mais, ou toque em um evento para abrir.</p>
+      ${eventsCarousel('proximos', 'Próximos eventos', upcoming, upcomingSlide,
+        'Nenhum evento marcado agora. Quando um organizador publicar um evento, ele aparece aqui.')}
+      ${eventsCarousel('passados', 'Eventos realizados', past, pastSlide,
+        'Nenhum evento terminou ainda. Os resultados aparecem aqui assim que o último jogo terminar.')}
+    </section>`;
+    Carousel.mountAll(el);
+  }
+
+  function eventsCarousel(id, title, list, slide, emptyText) {
+    const head = `<div class="mt-8 mb-3 flex flex-wrap items-end justify-between gap-3">
+        <h3 class="font-display text-xl sm:text-2xl font-extrabold text-navy-800">${esc(title)} <span class="text-base font-semibold text-ink-400">(${list.length})</span></h3>
+        ${list.length ? `<a href="#/torneios?ver=${id}" class="text-sm font-bold text-brand-600">Ver todos →</a>` : ''}
+      </div>`;
+    if (!list.length) return head + `<p class="card p-5 text-sm text-ink-500" data-home-empty="${id}">${esc(emptyText)}</p>`;
+    const arrows = list.length > 1;
+    return head + `<div class="evc" data-evc data-home-carousel="${id}" role="region" aria-roledescription="carrossel" aria-label="${esc(title)}">
+        ${arrows ? '<button type="button" class="evc-seta" data-evc-prev aria-label="Evento anterior">‹</button>' : ''}
+        <div class="evc-trilho" data-evc-track tabindex="0">${list.map(slide).join('')}</div>
+        ${arrows ? '<button type="button" class="evc-seta" data-evc-next aria-label="Próximo evento">›</button>' : ''}
+      </div>`;
+  }
+
+  // Faixa de cima do cartão: o banner do evento, ou o emoji do esporte num fundo da marca.
+  function slideCover(t) {
+    const s = UI.sportOf(t);
+    const cover = (t.banner && t.banner.url) || '';
+    const logo = (t.logo && t.logo.url) || '';
+    return `<div class="relative h-32 sm:h-36 bg-gradient-to-br from-navy-800 to-brand-600 flex items-center justify-center text-5xl">
+        ${cover ? Media.img(cover, '', 'w-full h-full object-cover', 900) : `<span aria-hidden="true">${s.emoji}</span>`}
+        ${logo ? `<span class="absolute left-4 -bottom-6 w-14 h-14 rounded-2xl bg-white shadow-card overflow-hidden">${Media.img(logo, '', 'w-full h-full object-cover', 160)}</span>` : ''}
+      </div>`;
+  }
+
+  function slideDates(t) {
+    if (!t.startDate) return 'Data a definir';
+    return UI.date(t.startDate) + (t.endDate && t.endDate !== t.startDate ? ' a ' + UI.date(t.endDate) : '');
+  }
+
+  // Contato público do responsável (só quando ele deixou os contatos visíveis).
+  function publicWhatsapp(t) {
+    const r = t.responsible || {};
+    if (r.showPublic === false) return '';
+    const wa = String(r.whatsapp || r.phone || '').replace(/\D/g, '');
+    if (wa.length < 10) return '';
+    const text = 'Olá! Vi no ' + APP_CONFIG.appName + ' e quero inscrever minha equipe no evento "' + (t.name || '') + '".';
+    return 'https://wa.me/' + (wa.length <= 11 ? '55' + wa : wa) + '?text=' + encodeURIComponent(text);
+  }
+
+  function upcomingSlide(t) {
+    const s = UI.sportOf(t);
+    const word = s.teamLabel.toLowerCase();
+    const st = RegViews.status(t);
+    const reg = t.registration || {};
+    const fee = Number(reg.fee || t.entryFee) || 0;
+    const wa = st.open ? '' : publicWhatsapp(t);
+    let regLine = '';
+    if (st.open) regLine = `<p class="text-xs font-bold text-emerald-700">✅ Inscrições abertas${st.left !== null && st.left !== undefined ? ` · ${st.left} vaga(s)` : ''}${reg.deadline ? ' · até ' + UI.date(reg.deadline) : ''}</p>`;
+    else if (wa) regLine = '<p class="text-xs font-semibold text-ink-500">Inscrições com o responsável pelo evento.</p>';
+    const main = st.open
+      ? `<a href="#/p/${esc(t.id)}/inscricao" class="btn-primary w-full justify-center" data-home-inscricao>Fazer inscrição</a>`
+      : wa ? `<a href="${esc(wa)}" target="_blank" rel="noopener" class="btn-primary w-full justify-center" data-home-whatsapp>Quero participar</a>` : '';
+    return `<article class="evc-item card overflow-hidden flex flex-col" data-home-event="${esc(t.id)}">
+      ${slideCover(t)}
+      <div class="p-5 pt-8 flex flex-col gap-2 flex-1">
+        <div class="flex flex-wrap items-center gap-2">${UI.statusChip(t.status)}<span class="chip">${s.emoji} ${esc(s.name)}</span></div>
+        <h4 class="font-display text-lg font-bold text-navy-800 leading-tight">${esc(t.name)}</h4>
+        <p class="text-xs text-ink-500">${typeLabel(t)}${esc(t.category || 'Livre')}</p>
+        <p class="text-sm text-ink-700">📅 ${slideDates(t)}${t.location ? `<span class="block">📍 ${esc(t.location)}</span>` : ''}</p>
+        ${fee ? `<p class="text-sm text-ink-700">💰 Inscrição: <b>${money(fee)}</b> por ${esc(word)}</p>` : ''}
+        ${regLine}
+        <div class="mt-auto pt-3 grid gap-2">
+          ${main}
+          <a href="#/p/${esc(t.id)}" class="btn-outline w-full justify-center">Ver evento</a>
+        </div>
+      </div>
+    </article>`;
+  }
+
+  function pastSlide(t) {
+    const s = UI.sportOf(t);
+    const podium = ((t.summary || {}).podium || []).slice().sort((a, b) => a.place - b.place).slice(0, 2);
+    const label = { 1: 'Campeão', 2: 'Vice' };
+    return `<article class="evc-item card overflow-hidden flex flex-col" data-home-event="${esc(t.id)}">
+      ${slideCover(t)}
+      <div class="p-5 pt-8 flex flex-col gap-2 flex-1">
+        <div class="flex flex-wrap items-center gap-2"><span class="chip">🏁 Realizado</span><span class="chip">${s.emoji} ${esc(s.name)}</span></div>
+        <h4 class="font-display text-lg font-bold text-navy-800 leading-tight">${esc(t.name)}</h4>
+        <p class="text-xs text-ink-500">${typeLabel(t)}${esc(t.category || 'Livre')} · ${slideDates(t)}${t.location ? ' · ' + esc(t.location) : ''}</p>
+        ${podium.length ? `<ul class="mt-1 space-y-1 text-sm">${podium.map((p) => `<li class="flex items-center gap-2"><span class="text-lg">${UI.placeMedal(p.place)}</span><span class="text-xs font-bold uppercase text-ink-400 w-16">${label[p.place]}</span><b class="text-navy-800 truncate">${esc(p.name)}</b></li>`).join('')}</ul>`
+          : '<p class="text-sm text-ink-500">Resultado na página do evento.</p>'}
+        <div class="mt-auto pt-3"><a href="#/p/${esc(t.id)}" class="btn-outline w-full justify-center">Ver resultado</a></div>
+      </div>
+    </article>`;
   }
 
   // ------------------------------------------------------------------ torneios e competições (públicos)
@@ -845,5 +970,5 @@ const SiteViews = (() => {
       <p class="mt-1 text-xs text-ink-500">${be ? `Com eventos deste tamanho, ${be} evento(s) pago(s) por mês cobrem o custo fixo.` : ''} Impostos não estão incluídos (dependem de como você formalizar a empresa).</p>`;
   }
 
-  return { saveAthleteData, privacy, loadAdminTeam, adminTeamSave, adminTeamRemove, trialBanner, documentBanner, checkDocument, showDocumentInUse, loadAdminOrganizers, loadAdminPayouts, adminPayout, adminConfirmPay, adminReceipt, home, publicTournaments, filterPublicSport, summaryBlocks, pricingPage, simulate, login, dashboard, athletesList, athlete, ranking, admin, loadAdminList, profit, page, tournamentCard };
+  return { homeEvents, saveAthleteData, privacy, loadAdminTeam, adminTeamSave, adminTeamRemove, trialBanner, documentBanner, checkDocument, showDocumentInUse, loadAdminOrganizers, loadAdminPayouts, adminPayout, adminConfirmPay, adminReceipt, home, publicTournaments, filterPublicSport, summaryBlocks, pricingPage, simulate, login, dashboard, athletesList, athlete, ranking, admin, loadAdminList, profit, page, tournamentCard };
 })();

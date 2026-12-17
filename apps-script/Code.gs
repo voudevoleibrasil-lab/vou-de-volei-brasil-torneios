@@ -533,9 +533,17 @@ function publicTournaments(full) {
     .slice(0, full ? 200 : 100);
   const out = [];
   const owners = ownersById();
+  // Inscrições ativas por evento, lidas uma vez só (o carrossel da página inicial mostra as vagas).
+  const appReg = !!Number(getPricing().appRegEnabled);
+  const takenById = {};
+  if (appReg) readRows('registrations').forEach(function (g) { if (g.status !== 'recusada') takenById[g.torneioId] = (takenById[g.torneioId] || 0) + 1; });
   rows.forEach(function (r) {
     const full0 = withBilling(r, owners);
     if (!full0 || !isReleased(full0.billing)) return;
+    if (full0.registration && full0.registration.enabled) {
+      if (appReg) full0.registration.taken = takenById[full0.id] || 0;
+      else full0.registration = { enabled: false };
+    }
     const t = stripPrivate(full0);
     if (full) { out.push(t); return; }
     const photos = (t.media || []).filter(function (m) { return m.type === 'photo'; }).slice(-8)
@@ -543,9 +551,26 @@ function publicTournaments(full) {
     out.push({ id: t.id, name: t.name, eventType: t.eventType || '', eventTypeOther: t.eventTypeOther || '', sport: t.sport, formation: t.formation, teamSize: t.teamSize, category: t.category, format: t.format, status: t.status, startDate: t.startDate, location: t.location,
       banner: t.banner ? { url: t.banner.url } : null, logo: t.logo ? { url: t.logo.url } : null, photos: photos,
       teams: (t.teams || []).map(function (tm) { return { id: tm.id, name: tm.name }; }),
-      summary: t.summary || null });
+      summary: t.summary || null,
+      // Para o carrossel da página inicial: datas, valor e situação da inscrição e o contato público.
+      endDate: t.endDate || '', entryFee: t.entryFee || '',
+      registration: lightRegistration(t.registration),
+      responsible: lightResponsible(t.responsible) });
   });
   return out;
+}
+
+// Só o que a página inicial precisa saber da inscrição pelo app (nada de Pix ou instruções internas).
+function lightRegistration(reg) {
+  if (!reg || !reg.enabled) return { enabled: false };
+  return { enabled: true, fee: reg.fee || '', deadline: reg.deadline || '', maxTeams: reg.maxTeams || '', taken: Number(reg.taken) || 0 };
+}
+
+// Contato do responsável só quando ele marcou "Mostrar estes contatos na página pública".
+function lightResponsible(r) {
+  if (!r) return null;
+  if (r.showPublic === false) return { name: r.name || '', showPublic: false };
+  return { name: r.name || '', whatsapp: r.whatsapp || '', phone: r.phone || '', showPublic: true };
 }
 
 function publicGet(id) {
