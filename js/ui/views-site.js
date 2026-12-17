@@ -170,8 +170,7 @@ const SiteViews = (() => {
   }
 
   function slideDates(t) {
-    if (!t.startDate) return 'Data a definir';
-    return UI.date(t.startDate) + (t.endDate && t.endDate !== t.startDate ? ' a ' + UI.date(t.endDate) : '');
+    return TournamentEngine.dateRange(t, UI.date) || 'Data a definir';
   }
 
   // Contato público do responsável (só quando ele deixou os contatos visíveis).
@@ -271,7 +270,7 @@ const SiteViews = (() => {
 
   // Encerrado: tem o resultado guardado ou a situação "encerrado".
   const isDone = (t) => !!t.summary || t.status === 'encerrado';
-  const byStart = (a, b) => String(a.startDate || '9999').localeCompare(String(b.startDate || '9999'));
+  const byStart = (a, b) => String((a.startDate || '9999') + (a.startTime || '')).localeCompare(String((b.startDate || '9999') + (b.startTime || '')));
 
   function renderPublicList() {
     const box = document.getElementById('pub-list');
@@ -390,7 +389,7 @@ const SiteViews = (() => {
       <h3 class="mt-3 font-display text-lg font-bold text-navy-800 leading-tight">${esc(t.name)}</h3>
       <p class="mt-1 text-sm text-ink-500">${typeLabel(t)}${esc(s.name)} · ${esc(t.category || 'Livre')} · ${esc(fmt.name || '')}</p>
       ${href.indexOf('#/t/') === 0 && !t.public ? '<p class="mt-2"><span class="chip bg-sun-100">Fora da lista pública</span></p>' : ''}
-      <p class="mt-3 text-xs text-ink-400">${t.startDate ? '📅 ' + UI.date(t.startDate) : ''} ${t.location ? ' · 📍 ' + esc(t.location) : ''}</p>
+      <p class="mt-3 text-xs text-ink-400">${t.startDate ? '📅 ' + TournamentEngine.dateRange(t, UI.date) : ''} ${t.location ? ' · 📍 ' + esc(t.location) : ''}</p>
       <p class="mt-2 text-xs font-semibold text-navy-600">${(t.teams || []).length} ${esc(s.teamLabel.toLowerCase())}(s)</p>
     </a>`;
   }

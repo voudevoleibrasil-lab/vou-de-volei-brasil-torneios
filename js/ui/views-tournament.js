@@ -19,7 +19,7 @@ const TournamentViews = (() => {
     return {
       id: E.uid('t'), name: '', sport: s.id, formation: f ? f.id : '', teamSize: f ? f.size : 0, category: 'Livre', gender: '', ageGroup: '', format: 'grupos', status: 'rascunho', public: true, eventType: '', eventTypeOther: '',
       settings: { turns: 1, groupCount: 2, qualifiersPerGroup: 2, thirdPlace: true, seeding: 'cabecas', bestOf: sets.bestOf || '', pointsPerSet: sets.pointsPerSet || '', tieBreakPoints: sets.tieBreakPoints || '', superTieBreak: false, matchDuration: '', customPoints: false, winPts: '', drawPts: '', lossPts: '' },
-      location: '', mapsUrl: '', startDate: '', endDate: '', description: '', entryFee: '', contact: '',
+      location: '', mapsUrl: '', startDate: '', startTime: '', endDate: '', description: '', entryFee: '', contact: '',
       logo: null, banner: null, regulation: null,
       responsible: { name: '', phone: '', whatsapp: '', email: '', showPublic: true },
       registration: { enabled: false, fee: '', maxTeams: '', deadline: '', pixKey: '', pixName: '', pixCity: '', instructions: '' },
@@ -108,8 +108,9 @@ const TournamentViews = (() => {
               ${categoryFields(t)}
               <label class="field"><span>Local (nome)</span><input name="location" value="${esc(t.location)}" class="input" placeholder="Arena, quadra, cidade" /></label>
               <label class="field sm:col-span-2"><span>Link do Google Maps</span><input name="mapsUrl" type="url" inputmode="url" value="${esc(t.mapsUrl || '')}" class="input" placeholder="Cole aqui o link de compartilhar do Google Maps" /></label>
-              <label class="field"><span>Início</span><input name="startDate" type="date" value="${esc(t.startDate)}" class="input" /></label>
-              <label class="field"><span>Fim</span><input name="endDate" type="date" value="${esc(t.endDate)}" class="input" /></label>
+              <label class="field"><span>Data de início</span><input name="startDate" type="date" value="${esc(t.startDate)}" class="input" /></label>
+              <label class="field"><span>Horário de início</span><input name="startTime" type="time" step="300" value="${esc(E.startTime(t))}" class="input" /></label>
+              <label class="field"><span>Data de fim <small class="font-normal text-ink-400">(se durar mais de um dia)</small></span><input name="endDate" type="date" value="${esc(t.endDate)}" class="input" /></label>
               <label class="field sm:col-span-2"><span>Informações do evento</span><textarea name="description" rows="3" class="input" placeholder="Premiação, horários, uniforme, observações...">${esc(t.description)}</textarea></label>
             </div>
             <label class="mt-1 flex items-start gap-3 rounded-2xl border border-slate-200 p-4">
@@ -360,7 +361,7 @@ const TournamentViews = (() => {
     t.gender = SportsRules.GENDERS.indexOf(d.gender) >= 0 ? d.gender : '';
     t.ageGroup = SportsRules.AGE_GROUPS.indexOf(d.ageGroup) >= 0 ? d.ageGroup : '';
     t.category = SportsRules.categoryLabel(t.gender, t.ageGroup);
-    ['name', 'location', 'mapsUrl', 'startDate', 'endDate', 'contact', 'description', 'format'].forEach((k) => { if (d[k] !== undefined) t[k] = d[k]; });
+    ['name', 'location', 'mapsUrl', 'startDate', 'startTime', 'endDate', 'contact', 'description', 'format'].forEach((k) => { if (d[k] !== undefined) t[k] = d[k]; });
     t.entryFee = d.entryFee;
     t.eventType = d.eventType;
     t.eventTypeOther = d.eventType === 'outro' ? String(d.eventTypeOther || '').trim().slice(0, 40) : '';
@@ -465,7 +466,7 @@ const TournamentViews = (() => {
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">${UI.statusChip(t.status)}${et ? `<span class="chip bg-brand-50 text-brand-700">${esc(et.label)}</span>` : ''}<span class="chip">${esc(t.category || 'Livre')}</span></div>
                 <h1 class="mt-2 font-display text-2xl sm:text-4xl font-extrabold text-navy-800 tracking-tight leading-tight">${esc(t.name)}</h1>
-                <p class="mt-1 text-sm text-ink-500">${esc(s.name)} · ${esc((SportsRules.FORMATS[t.format] || {}).name || '')}${t.startDate ? ' · ' + UI.date(t.startDate) : ''}${t.location ? ' · ' + esc(t.location) : ''}</p>
+                <p class="mt-1 text-sm text-ink-500">${esc(s.name)} · ${esc((SportsRules.FORMATS[t.format] || {}).name || '')}${t.startDate ? ' · ' + E.dateRange(t, UI.date) : ''}${t.location ? ' · ' + esc(t.location) : ''}</p>
               </div>
             </div>
             ${mode === 'public' ? '' : mode === 'admin' ? `<div class="flex flex-wrap items-center gap-2">
@@ -479,15 +480,20 @@ const TournamentViews = (() => {
               ${canReport(t) ? reportButton('btn-outline') : ''}
               <button class="btn-ghost text-red-600" data-action="deleteTournament">Excluir</button></div>`}
           </div>
-          <nav class="mt-6 -mb-px flex gap-1 overflow-x-auto no-scrollbar" aria-label="Seções do evento">
-            ${tabs.map(([k, label]) => `<a href="${tabHref(k)}" class="tab-link ${k === current ? 'active' : ''}${k === 'editar' ? ' tab-edit' : ''}">${k === 'editar' ? '✏️ ' : ''}${esc(label)}</a>`).join('')}
-          </nav>
+          <div class="tabs-scroller mt-6 -mb-px" data-tabs>
+            <button type="button" class="tabs-arrow tabs-arrow-left" data-tabs-prev aria-label="Ver as abas anteriores" hidden>‹</button>
+            <nav class="tabs-track flex gap-1 overflow-x-auto" data-tabs-track aria-label="Seções do evento">
+              ${tabs.map(([k, label]) => `<a href="${tabHref(k)}" class="tab-link ${k === current ? 'active' : ''}${k === 'editar' ? ' tab-edit' : ''}"${k === current ? ' aria-current="page"' : ''}>${k === 'editar' ? '✏️ ' : ''}${esc(label)}</a>`).join('')}
+            </nav>
+            <button type="button" class="tabs-arrow tabs-arrow-right" data-tabs-next aria-label="Ver mais abas" hidden>›</button>
+          </div>
         </div>
       </section>
       <section class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8" id="tab-body"></section>`;
+    UI.tabScroller(view.querySelector('[data-tabs]'));
     renderTab();
     schedulePoll();
-    if (mode === 'organizer' && offerFlyerFor === t.id && typeof TournamentFlyer !== 'undefined') { offerFlyerFor = null; offerFlyer(); }
+    if (mode === 'organizer' && offerFlyerFor === t.id && typeof TournamentFlyer !== 'undefined') { offerFlyerFor = null; offerFlyer(t); }
   }
 
   // ------------------------------------------------------------------ página pública: placar ao vivo
@@ -566,7 +572,7 @@ const TournamentViews = (() => {
     return `<div class="card p-5">
       <h2 class="font-display text-lg font-bold text-navy-800">Informações do evento</h2>
       ${t.location || maps ? `<div class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3">
-        <p class="text-sm text-ink-700">📍 <b>${esc(t.location || 'Local do evento')}</b>${t.startDate ? `<span class="block text-xs text-ink-500 mt-0.5">${UI.date(t.startDate)}${t.endDate && t.endDate !== t.startDate ? ' a ' + UI.date(t.endDate) : ''}</span>` : ''}</p>
+        <p class="text-sm text-ink-700">📍 <b>${esc(t.location || 'Local do evento')}</b>${t.startDate ? `<span class="block text-xs text-ink-500 mt-0.5">${E.dateRange(t, UI.date)}</span>` : ''}</p>
         ${maps ? `<a href="${esc(maps)}" target="_blank" rel="noopener noreferrer" class="btn-outline">Abrir no mapa</a>` : ''}
       </div>` : ''}
       ${t.description ? `<p class="mt-3 text-sm text-ink-600 whitespace-pre-line">${esc(t.description)}</p>` : ''}
@@ -1420,9 +1426,22 @@ const TournamentViews = (() => {
     return typeof TournamentFlyer === 'undefined' ? '' : `<button class="${cls}" data-action="flyerPdf">Arquivo do evento</button>`;
   }
 
+  // Imagem principal do arquivo do evento, grande na tela: o banner; sem banner, a logo.
+  function flyerHero(t) {
+    const banner = t.banner && t.banner.url;
+    const logo = t.logo && t.logo.url;
+    if (!banner && !logo) return '<p class="text-xs rounded-xl bg-sun-100 px-3 py-2 text-navy-800 mb-3">Sem banner e sem logo, o arquivo sai só com o nome do evento no alto. Envie o banner em <b>Editar evento</b> para ele ficar em destaque.</p>';
+    return `<figure class="mb-4 rounded-2xl overflow-hidden bg-navy-800" data-flyer-hero="${banner ? 'banner' : 'logo'}">
+        ${banner ? Media.img(banner, 'Banner do evento', 'w-full max-h-72 object-contain', 1600)
+          : `<div class="p-4 flex justify-center"><span class="block w-48 h-48 sm:w-56 sm:h-56 rounded-2xl bg-white p-2">${Media.img(logo, 'Logo do evento', 'w-full h-full object-contain', 900)}</span></div>`}
+      </figure>
+      <p class="-mt-2 mb-3 text-xs text-ink-500">${banner ? 'O banner ocupa o alto do arquivo, em destaque.' : 'Sem banner, a logo assume o alto do arquivo, em destaque.'}</p>`;
+  }
+
   // Logo depois de criar o torneio: um convite curto, com o botão grande para o celular.
-  function offerFlyer() {
+  function offerFlyer(t) {
     UI.modal('Evento criado', `
+      ${flyerHero(t)}
       <p class="text-sm text-ink-600">Quer gerar agora o <b>arquivo do evento</b> para mandar às equipes? É um cartaz em PDF com data, local, inscrição, quem paga a arbitragem e o aviso de levar documento oficial com foto.</p>
       <div class="mt-4 grid gap-2 sm:flex">
         <button class="btn-primary w-full sm:w-auto" data-action="flyerPdf">Gerar o arquivo do evento</button>
@@ -1442,8 +1461,9 @@ const TournamentViews = (() => {
       const title = 'Arquivo do evento – ' + model.name;
       lastFlyer = { url: URL.createObjectURL(blob), file, name: fileName, title };
       const canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
-      const missing = [!t.startDate && 'data', !t.location && 'local', !E.refereeChoice(t) && 'se vai ter arbitragem'].filter(Boolean);
+      const missing = [!t.startDate && 'data', !E.startTime(t) && 'horário de início', !t.location && 'local', !E.refereeChoice(t) && 'se vai ter arbitragem'].filter(Boolean);
       UI.modal('Arquivo do evento pronto', `
+        ${flyerHero(t)}
         <div class="rounded-2xl bg-brand-50 px-4 py-3 text-sm text-navy-800"><b>${esc(fileName)}</b><span class="block text-xs text-ink-500">Cartaz em PDF para as equipes · 1 página</span></div>
         ${missing.length ? `<p class="mt-3 text-xs rounded-xl bg-sun-100 px-3 py-2 text-navy-800">Faltou informar: ${esc(missing.join(', '))}. Toque em <b>Editar evento</b>, complete e gere o arquivo de novo.</p>` : ''}
         <div class="mt-4 grid gap-2 sm:flex sm:flex-wrap">
@@ -1562,7 +1582,7 @@ const TournamentViews = (() => {
 
   return {
     form, sportChanged, setPreset, customPointsToggle, regToggle, pickFile, clearFile, openFile, fileSlot, parseItem, submitForm, show, refresh, teamModal, addPlayerRow, saveTeam, removeTeam, bulkTeamsModal, saveBulkTeams,
-    addStaffRow, draw, redraw, openMatch, openLive, saveMatch, clearMatch, playerCard, copyFeePix, share, togglePublic, makePublic, eventTypeChanged, refereeToggle, deleteTournament, commit, reportPdf, reportShare, flyerPdf, flyerShare,
+    addStaffRow, draw, redraw, openMatch, openLive, saveMatch, clearMatch, playerCard, copyFeePix, share, togglePublic, makePublic, flyerHero, eventTypeChanged, refereeToggle, deleteTournament, commit, reportPdf, reportShare, flyerPdf, flyerShare,
     context: () => ctx
   };
 })();

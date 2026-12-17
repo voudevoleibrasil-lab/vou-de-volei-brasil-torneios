@@ -76,7 +76,7 @@
     const r = t.responsible || {};
     const reg = t.registration || {};
     const fee = Number(reg.fee || t.entryFee) || 0;
-    const dates = t.startDate ? fmtDate(t.startDate) + (t.endDate && t.endDate !== t.startDate ? ' a ' + fmtDate(t.endDate) : '') : 'A definir';
+    const dates = E.dateRange(t, fmtDate) || 'A definir';
     const format = (Rules.FORMATS[t.format] || {}).name || '';
     const contacts = [
       r.name ? ['Responsável', r.name] : null,
@@ -129,39 +129,113 @@
     return 5.5 + lines.length * step + 3;
   }
 
+  // Medidas da imagem (largura e altura em pixels); sem medidas, trata como quadrada.
+  function imageSize(doc, img) {
+    try {
+      const p = doc.getImageProperties(img.data);
+      if (p && p.width && p.height) return { w: p.width, h: p.height };
+    } catch (e) { /* imagem sem medidas */ }
+    return { w: 1, h: 1 };
+  }
+
+  // Desenha a imagem inteira dentro do retângulo, sem cortar nem esticar, centralizada.
+  function fitRect(doc, img, x, y, bw, bh) {
+    if (!img) return false;
+    const sz = imageSize(doc, img);
+    const k = Math.min(bw / sz.w, bh / sz.h);
+    const w = sz.w * k;
+    const h = sz.h * k;
+    try { doc.addImage(img.data, img.format, x + (bw - w) / 2, y + (bh - h) / 2, w, h); return true; } catch (e) { return false; }
+  }
+
+  /*
+   * Topo do cartaz. A imagem do evento é a principal da página:
+   *   com banner  o banner ocupa a largura toda (até 10 cm de altura) e a logo, se houver,
+   *               fica num selo branco no canto, com o nome do evento ao lado;
+   *   só a logo   a logo assume o lugar do banner, grande, num quadro branco no centro;
+   *   sem imagem  faixa azul com o nome, como antes.
+   * Devolve a altura usada (onde o resto da página começa).
+   */
+  function drawHeader(doc, lib, m, images) {
+    const C = lib.COLOR;
+    const banner = images.banner || null;
+    const logo = images.event || null;
+    const hero = banner || logo;
+
+    if (!hero) {
+      const band = 62;
+      doc.setFillColor.apply(doc, C.navy);
+      doc.rect(0, 0, W, band, 'F');
+      doc.setFillColor.apply(doc, C.sun);
+      doc.rect(0, band, W, 3, 'F');
+      titleBlock(doc, lib, m, { x: W / 2, y: 30, width: W - 2 * M, align: 'center', color: C.white, subColor: C.sun });
+      return band + 3;
+    }
+
+    let heroH;
+    doc.setFillColor.apply(doc, C.navy);
+    if (banner) {
+      const sz = imageSize(doc, banner);
+      heroH = Math.max(62, Math.min(100, W * sz.h / sz.w));
+      doc.rect(0, 0, W, heroH, 'F');
+      fitRect(doc, banner, 0, 0, W, heroH);
+    } else {
+      heroH = 104;
+      doc.rect(0, 0, W, heroH, 'F');
+      doc.setFillColor.apply(doc, C.white);
+      doc.roundedRect(W / 2 - 46, 7, 92, 90, 6, 6, 'F');
+      fitRect(doc, logo, W / 2 - 42, 11, 84, 82);
+    }
+    doc.setFillColor.apply(doc, C.sun);
+    doc.rect(0, heroH, W, 3, 'F');
+
+    // Nome e modalidade logo abaixo da imagem.
+    let top = heroH + 3;
+    if (banner && logo) {
+      const badge = 34;
+      doc.setFillColor.apply(doc, C.white);
+      doc.setDrawColor.apply(doc, C.line);
+      doc.setLineWidth(0.4);
+      doc.roundedRect(M, heroH - 16, badge, badge, 5, 5, 'FD');
+      fitRect(doc, logo, M + 2.5, heroH - 13.5, badge - 5, badge - 5);
+      const end = titleBlock(doc, lib, m, { x: M + badge + 6, y: top + 10, width: W - 2 * M - badge - 6, align: 'left', color: C.navy, subColor: C.brand });
+      return Math.max(end, heroH + badge - 16 + 3) + 2;
+    }
+    return titleBlock(doc, lib, m, { x: W / 2, y: top + 10, width: W - 2 * M, align: 'center', color: C.navy, subColor: C.brand }) + 2;
+  }
+
+  // Nome do evento (até 2 linhas, diminui se for longo) e a linha de tipo, esporte e categoria.
+  function titleBlock(doc, lib, m, o) {
+    const T = lib.pdfText;
+    doc.setTextColor.apply(doc, o.color);
+    doc.setFont('helvetica', 'bold');
+    const name = T(m.name);
+    let size = 24;
+    doc.setFontSize(size);
+    while (size > 15 && doc.getTextWidth(name) > o.width) { size -= 1; doc.setFontSize(size); }
+    const lines = doc.splitTextToSize(name, o.width).slice(0, 2);
+    let y = o.y;
+    lines.forEach((line) => { doc.text(line, o.x, y, { align: o.align }); y += size * 0.42; });
+    if (m.subtitle) {
+      doc.setTextColor.apply(doc, o.subColor);
+      doc.setFontSize(11.5);
+      doc.text(T(m.subtitle), o.x, y + 1.5, { align: o.align });
+      y += 5;
+    }
+    return y;
+  }
+
   function drawFlyer(doc, m, images) {
     const lib = R();
     const C = lib.COLOR;
     const T = lib.pdfText;
 
-    // Cabeçalho do evento: faixa azul, logo do evento em destaque, nome e esporte.
-    // Sem logo do evento, a faixa fica mais baixa para não sobrar espaço vazio.
-    const hasLogo = !!images.event;
-    const band = hasLogo ? 100 : 62;
-    doc.setFillColor.apply(doc, C.navy);
-    doc.rect(0, 0, W, band, 'F');
-    doc.setFillColor.apply(doc, C.sun);
-    doc.rect(0, band, W, 3, 'F');
-    if (hasLogo) {
-      doc.setFillColor.apply(doc, C.white);
-      doc.roundedRect(W / 2 - 25, 12, 50, 50, 6, 6, 'F');
-      lib.fitImage(doc, images.event, W / 2 - 22, 15, 44);
-    }
-    doc.setTextColor.apply(doc, C.white);
-    doc.setFont('helvetica', 'bold');
-    const name = T(m.name);
-    let size = 26;
-    doc.setFontSize(size);
-    while (size > 15 && doc.getTextWidth(name) > W - 2 * M) { size -= 1; doc.setFontSize(size); }
-    const nameLines = doc.splitTextToSize(name, W - 2 * M).slice(0, 2);
-    let y = hasLogo ? 76 : 30;
-    nameLines.forEach((line) => { doc.text(line, W / 2, y, { align: 'center' }); y += size * 0.42; });
-    doc.setTextColor.apply(doc, C.sun);
-    doc.setFontSize(12);
-    if (m.subtitle) doc.text(T(m.subtitle), W / 2, y + 2, { align: 'center' });
+    // Cabeçalho: a imagem do evento ocupa o alto da página (o banner; sem banner, a logo).
+    let y = drawHeader(doc, lib, m, images);
+    const band = y;
 
     // Data e local em dois cartões grandes.
-    y = band + 12;
+    y = band + 8;
     const colW = (W - 2 * M - 6) / 2;
     [['Data', m.dates], ['Local', m.location]].forEach(([label, text], i) => {
       const x = M + i * (colW + 6);
@@ -177,7 +251,7 @@
     }
 
     // Inscrição e arbitragem lado a lado: o que cada equipe paga.
-    y = band + 43;
+    y = band + 39;
     const leftH = block(doc, lib, M, y, colW, 'Inscrição', m.registration + (m.deadline ? '. ' + m.deadline + '.' : ''), { bold: true, size: 12, color: C.navy });
     const refH = block(doc, lib, M + colW + 6, y, colW, 'Arbitragem: ' + m.referee.title, m.referee.text, { size: 10.5, maxLines: 5 });
     y += Math.max(leftH, refH) + 2;
@@ -235,7 +309,7 @@
   }
 
   /*
-   * Gera o PDF do cartaz. options: { images: { app, event }, href }
+   * Gera o PDF do cartaz. options: { images: { app, banner, event }, href } (event = logo do evento)
    */
   async function createPdf(t, options) {
     const o = options || {};
@@ -244,7 +318,9 @@
     const pdf = await lib.ensureLibs();
     const images = o.images || {
       app: await lib.imageData(lib.LOGO, 200),
-      event: t.logo && t.logo.url && typeof Media !== 'undefined' ? await lib.imageData(Media.imageSrc(t.logo.url, 400), 400) : null
+      // Banner em boa resolução (é a imagem principal do cartaz); a logo também, porque pode assumir o lugar dele.
+      banner: t.banner && t.banner.url && typeof Media !== 'undefined' ? await lib.imageData(Media.imageSrc(t.banner.url, 1600), 1600) : null,
+      event: t.logo && t.logo.url && typeof Media !== 'undefined' ? await lib.imageData(Media.imageSrc(t.logo.url, 900), 900) : null
     };
     const m = model(t, o);
     const doc = new pdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: o.compress !== false });

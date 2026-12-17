@@ -670,6 +670,25 @@
    * O evento vai ter arbitragem? 'sim', 'nao' ou '' (ainda não informado, em eventos antigos).
    * Eventos antigos com taxa ou árbitros cadastrados contam como 'sim'.
    */
+  /*
+   * Horário de início do evento ("08:00"), ou '' se não foi informado ou está fora do formato.
+   * dateRange(t, fmt): "19/12/2026 às 08:00" ou "19/12/2026 a 20/12/2026, início às 08:00".
+   * fmt formata a data (cada tela usa o seu); devolve '' sem data de início.
+   */
+  function startTime(t) {
+    const v = String((t && t.startTime) || '').trim();
+    return /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : '';
+  }
+
+  function dateRange(t, fmt) {
+    if (!t || !t.startDate) return '';
+    const f = fmt || ((iso) => iso);
+    const time = startTime(t);
+    const multi = t.endDate && t.endDate !== t.startDate;
+    if (!multi) return f(t.startDate) + (time ? ' às ' + time : '');
+    return f(t.startDate) + ' a ' + f(t.endDate) + (time ? ', início às ' + time : '');
+  }
+
   function refereeChoice(t) {
     if (!t) return '';
     if (t.hasReferees === true) return 'sim';
@@ -795,7 +814,7 @@
   const api = {
     uid, shuffle, setRules, drawGroups, roundRobin, bracketOrder, buildKnockout, groupQualifiers, generate,
     matchResult, validateSets, standings, groupStandings, leagueStandings, groupsComplete, resolve,
-    finalMatch, isFinished, placements, publicSummary, refereeFee, REFEREE_FEE_PAYERS, EVENT_TYPES, eventType, eventPhrase, refereeChoice, allPlayers, playerTotals, leaders, awards, teamHighlights,
+    finalMatch, isFinished, placements, publicSummary, refereeFee, REFEREE_FEE_PAYERS, EVENT_TYPES, eventType, eventPhrase, refereeChoice, startTime, dateRange, allPlayers, playerTotals, leaders, awards, teamHighlights,
     teamRanking, athleteProfile, placementPoints, performanceIndex, withDerived, customPoints, sportOf
   };
   root.TournamentEngine = api;

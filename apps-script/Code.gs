@@ -553,7 +553,7 @@ function publicTournaments(full) {
       teams: (t.teams || []).map(function (tm) { return { id: tm.id, name: tm.name }; }),
       summary: t.summary || null,
       // Para o carrossel da página inicial: datas, valor e situação da inscrição e o contato público.
-      endDate: t.endDate || '', entryFee: t.entryFee || '',
+      startTime: t.startTime || '', endDate: t.endDate || '', entryFee: t.entryFee || '',
       registration: lightRegistration(t.registration),
       responsible: lightResponsible(t.responsible) });
   });

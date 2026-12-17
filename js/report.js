@@ -196,7 +196,7 @@
     const places = E.placements(t);
     const placeOf = (n) => { const p = places.find((x) => x.place === n); return p ? teamName(t, p.teamId) : ''; };
     const r = t.responsible || {};
-    const dates = t.startDate ? fmtDate(t.startDate) + (t.endDate && t.endDate !== t.startDate ? ' a ' + fmtDate(t.endDate) : '') : '';
+    const dates = E.dateRange(t, fmtDate);
 
     const meta = [
       ['Tipo de evento', (E.eventType(t) || {}).label || ''],

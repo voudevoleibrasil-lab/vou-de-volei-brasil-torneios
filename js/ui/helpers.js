@@ -150,5 +150,53 @@ const UI = (() => {
 
   const placeMedal = (place) => (place === 1 ? '🥇' : place === 2 ? '🥈' : place === 3 ? '🥉' : place ? place + 'º' : '–');
 
-  return { esc, normalize, money, num, date, toast, modal, closeModal, confirmBox, formData, sport, sportOf, sportChip, teamOf, teamBadge, sourceLabel, matchNumber, statusChip, sparkline, empty, placeMedal };
+  /*
+   * Barra de abas que passa para o lado quando não cabe na tela.
+   *   - com o dedo: arrasta (rolagem nativa);
+   *   - no computador: setas ‹ › nas pontas e a roda do mouse;
+   *   - as pontas ficam esmaecidas e as setas só aparecem quando há mais abas daquele lado;
+   *   - a aba aberta vem para o meio da barra ao abrir a página.
+   * Marcação: [data-tabs] > [data-tabs-prev], [data-tabs-track], [data-tabs-next].
+   */
+  function tabScroller(root) {
+    if (!root || root.dataset.tabsReady) return;
+    const track = root.querySelector('[data-tabs-track]');
+    const prev = root.querySelector('[data-tabs-prev]');
+    const next = root.querySelector('[data-tabs-next]');
+    if (!track) return;
+    root.dataset.tabsReady = '1';
+    const update = () => {
+      const max = track.scrollWidth - track.clientWidth;
+      const atStart = track.scrollLeft <= 4;
+      const atEnd = track.scrollLeft >= max - 4;
+      const overflow = max > 4;
+      if (prev) prev.hidden = !overflow || atStart;
+      if (next) next.hidden = !overflow || atEnd;
+      root.classList.toggle('has-more-left', overflow && !atStart);
+      root.classList.toggle('has-more-right', overflow && !atEnd);
+    };
+    const go = (dir) => {
+      const by = Math.max(120, track.clientWidth * 0.7) * dir;
+      if (track.scrollBy) track.scrollBy({ left: by, behavior: 'smooth' }); else track.scrollLeft += by;
+      setTimeout(update, 400);
+    };
+    if (prev) prev.addEventListener('click', () => go(-1));
+    if (next) next.addEventListener('click', () => go(1));
+    track.addEventListener('scroll', update, { passive: true });
+    // Roda do mouse para cima e para baixo passa as abas para o lado (só quando elas não cabem).
+    track.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || track.scrollWidth <= track.clientWidth + 4) return;
+      e.preventDefault();
+      track.scrollLeft += e.deltaY;
+    }, { passive: false });
+    if (typeof window !== 'undefined') window.addEventListener('resize', update, { passive: true });
+    // A aba aberta fica à vista, no meio da barra.
+    const active = track.querySelector('.active');
+    if (active && track.scrollWidth > track.clientWidth) {
+      track.scrollLeft = Math.max(0, active.offsetLeft - track.offsetLeft - (track.clientWidth - active.offsetWidth) / 2);
+    }
+    update();
+  }
+
+  return { tabScroller, esc, normalize, money, num, date, toast, modal, closeModal, confirmBox, formData, sport, sportOf, sportChip, teamOf, teamBadge, sourceLabel, matchNumber, statusChip, sparkline, empty, placeMedal };
 })();
