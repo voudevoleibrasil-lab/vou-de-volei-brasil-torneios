@@ -466,7 +466,7 @@ const TournamentViews = (() => {
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">${UI.statusChip(t.status)}${et ? `<span class="chip bg-brand-50 text-brand-700">${esc(et.label)}</span>` : ''}<span class="chip">${esc(t.category || 'Livre')}</span></div>
                 <h1 class="mt-2 font-display text-2xl sm:text-4xl font-extrabold text-navy-800 tracking-tight leading-tight">${esc(t.name)}</h1>
-                <p class="mt-1 text-sm text-ink-500">${esc(s.name)} · ${esc((SportsRules.FORMATS[t.format] || {}).name || '')}${t.startDate ? ' · ' + E.dateRange(t, UI.date) : ''}${t.location ? ' · ' + esc(t.location) : ''}</p>
+                <p class="mt-1 text-sm text-ink-500 text-left">${esc(s.name)} · ${esc((SportsRules.FORMATS[t.format] || {}).name || '')}${t.startDate ? ' · ' + E.dateRange(t, UI.date) : ''}${t.location ? ' · ' + esc(t.location) : ''}</p>
               </div>
             </div>
             ${mode === 'public' ? '' : mode === 'admin' ? `<div class="flex flex-wrap items-center gap-2">

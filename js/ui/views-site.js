@@ -151,7 +151,7 @@ const SiteViews = (() => {
       </div>`;
     if (!list.length) return head + `<p class="card p-5 text-sm text-ink-500" data-home-empty="${id}">${esc(emptyText)}</p>`;
     const arrows = list.length > 1;
-    return head + `<div class="evc" data-evc data-home-carousel="${id}" role="region" aria-roledescription="carrossel" aria-label="${esc(title)}">
+    return head + `<div class="evc${arrows ? '' : ' evc-cabe'}" data-evc data-evc-total="${list.length}" data-home-carousel="${id}" role="region" aria-roledescription="carrossel" aria-label="${esc(title)}">
         ${arrows ? '<button type="button" class="evc-seta" data-evc-prev aria-label="Evento anterior">‹</button>' : ''}
         <div class="evc-trilho" data-evc-track tabindex="0">${list.map(slide).join('')}</div>
         ${arrows ? '<button type="button" class="evc-seta" data-evc-next aria-label="Próximo evento">›</button>' : ''}
@@ -163,8 +163,8 @@ const SiteViews = (() => {
     const s = UI.sportOf(t);
     const cover = (t.banner && t.banner.url) || '';
     const logo = (t.logo && t.logo.url) || '';
-    return `<div class="relative h-32 sm:h-36 bg-gradient-to-br from-navy-800 to-brand-600 flex items-center justify-center text-5xl">
-        ${cover ? Media.img(cover, '', 'w-full h-full object-cover', 900) : `<span aria-hidden="true">${s.emoji}</span>`}
+    return `<div class="relative aspect-[16/9] shrink-0 bg-gradient-to-br from-navy-800 to-brand-600 flex items-center justify-center text-5xl">
+        ${cover ? Media.img(cover, '', 'absolute inset-0 w-full h-full object-cover object-top', 900) : `<span aria-hidden="true">${s.emoji}</span>`}
         ${logo ? `<span class="absolute left-4 -bottom-6 w-14 h-14 rounded-2xl bg-white shadow-card overflow-hidden">${Media.img(logo, '', 'w-full h-full object-cover', 160)}</span>` : ''}
       </div>`;
   }

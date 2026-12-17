@@ -93,14 +93,25 @@ const Carousel = (() => {
       clearTimeout(relogio);
       relogio = setTimeout(passar, espera || INTERVALO);
     };
+    // Quando todos os cartões cabem (1 ou 2 eventos no computador, por exemplo), as setas somem
+    // e o trilho ocupa a largura toda. A largura dos cartões não depende disso, então não oscila.
+    const transborda = () => trilho.scrollWidth > trilho.clientWidth + 4;
+    const ajustar = () => {
+      if (!raiz.isConnected) return;
+      raiz.classList.toggle('evc-cabe', !transborda());
+    };
+    const aoRedimensionar = () => {
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(ajustar); else ajustar();
+    };
     function desligar() {
       clearTimeout(relogio);
       pararDeslize();
       document.removeEventListener('visibilitychange', aoVoltar);
+      if (typeof window !== 'undefined') window.removeEventListener('resize', aoRedimensionar);
     }
     function passar() {
       if (!raiz.isConnected) { desligar(); return; } // a tela mudou: o carrossel saiu da página
-      const pode = !mouseEmCima && !tecladoDentro && !document.hidden && trilho.scrollWidth > trilho.clientWidth + 4;
+      const pode = !mouseEmCima && !tecladoDentro && !document.hidden && transborda();
       if (pode) mover(1);
       agendar();
     }
@@ -126,7 +137,10 @@ const Carousel = (() => {
     raiz.addEventListener('focusout', (e) => { if (!raiz.contains(e.relatedTarget)) { tecladoDentro = false; agendar(); } });
     document.addEventListener('visibilitychange', aoVoltar);
 
-    raiz._carrossel = { mover, mexeu, desligar };
+    if (typeof window !== 'undefined') window.addEventListener('resize', aoRedimensionar);
+    aoRedimensionar();
+
+    raiz._carrossel = { mover, mexeu, desligar, ajustar };
     raiz.dataset.carrossel = 'ativo';
     agendar();
     return raiz._carrossel;
