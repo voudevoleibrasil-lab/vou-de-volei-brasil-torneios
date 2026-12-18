@@ -962,7 +962,7 @@ const TournamentViews = (() => {
     const keys = Object.keys(rounds).sort();
     return `
       ${ctx.readOnly ? '' : newTeamsNote(t)}
-      ${ctx.readOnly ? '' : `<div class="flex flex-wrap items-center justify-between gap-3 mb-4"><p class="text-sm text-ink-500">Toque em um jogo para marcar ao vivo, lançar o placar ou mudar a agenda.</p><div class="flex flex-wrap gap-2"><button class="btn-outline" data-action="drawShow">🎬 Mostrar no Instagram</button><button class="btn-outline" data-action="redraw">Refazer sorteio</button></div></div>`}
+      ${ctx.readOnly ? '' : `<div class="flex flex-wrap items-center justify-between gap-3 mb-4"><p class="text-sm text-ink-500">Toque em um jogo para marcar ao vivo, lançar o placar ou mudar a agenda.</p><div class="flex flex-wrap gap-2"><button class="btn-outline" data-action="scoutMenu">🖨️ Fichas de scout</button><button class="btn-outline" data-action="drawShow">🎬 Mostrar no Instagram</button><button class="btn-outline" data-action="redraw">Refazer sorteio</button></div></div>`}
       ${ctx.mode === 'public' && matches.some(LiveScore.isLive) ? liveNote() : ''}
       ${scheduleBar(t)}
       ${groupsHtml}
@@ -1168,6 +1168,7 @@ const TournamentViews = (() => {
     UI.modal('Jogo ' + UI.matchNumber(t, m) + (m.roundName ? ' · ' + m.roundName : ''), `
       <form data-form="match" data-id="${esc(m.id)}" class="space-y-4">
         ${liveBox(t, m, finishing)}
+        ${finishing || m.status === 'encerrado' ? '' : `<button type="button" class="btn-outline w-full" data-action="scoutMenu" data-arg="${esc(m.id)}">🖨️ Ficha de scout deste jogo (imprimir)</button>`}
         ${finishing ? '' : `<p class="text-xs font-bold uppercase tracking-wide text-ink-400">${LiveScore.isLive(m) ? 'Placar marcado até agora' : 'Ou lance o resultado final'}</p>`}
         <div class="grid grid-cols-2 gap-3 text-sm"><div class="text-center">${UI.teamBadge(t, m.home)}</div><div class="text-center">${UI.teamBadge(t, m.away)}</div></div>
         <div>${scoreHtml}</div>
@@ -1578,6 +1579,74 @@ const TournamentViews = (() => {
 
   let lastSchedule = null; // { url, file, name }
 
+  // ------------------------------------------------------------------ ficha de scout para imprimir (js/scout.js)
+
+  let lastScout = null; // { url, file, name }
+
+  function scoutGameLabel(t, m) {
+    const g = m.groupId ? (t.groups || []).find((x) => x.id === m.groupId) : null;
+    const side = (id, src) => (id ? (UI.teamOf(t, id) || {}).name : '') || (src ? UI.sourceLabel(t, src) : 'A definir');
+    return 'Jogo ' + UI.matchNumber(t, m) + (g ? ' · ' + g.name : m.roundName ? ' · ' + m.roundName : '') + ': ' + side(m.home, m.homeSrc) + ' x ' + side(m.away, m.awaySrc);
+  }
+
+  function scoutMenu(matchId) {
+    const t = ctx.t;
+    const list = TournamentScout.printableMatches(t);
+    if (!list.length) { UI.toast('Faça o sorteio primeiro para imprimir as fichas.', 'error'); return; }
+    const open = list.filter((m) => m.status !== 'encerrado');
+    UI.modal('Fichas de scout para imprimir', `
+      <p class="text-sm text-ink-600">Ficha para marcar à mão, na beira da quadra, os pontos de cada atleta em cada fundamento. Nomes, números, equipes, data, horário e quadra já saem preenchidos; o resto fica em branco para preencher.</p>
+      <label class="field mt-4"><span>Jogo</span><select class="input" id="scout-match">
+        <option value="">Todos os jogos a jogar (${open.length})</option>
+        ${list.map((m) => `<option value="${esc(m.id)}" ${m.id === matchId ? 'selected' : ''}>${esc(scoutGameLabel(t, m))}${m.status === 'encerrado' ? ' (encerrado)' : ''}</option>`).join('')}
+      </select></label>
+      <div class="mt-4 grid gap-2">
+        <button class="btn-primary btn-lg w-full" data-action="scoutPdf" data-arg="jogo">📋 Ficha do jogo (as duas equipes)</button>
+        <button class="btn-outline btn-lg w-full" data-action="scoutPdf" data-arg="atleta">👤 Fichas individuais (uma por atleta)</button>
+      </div>
+      <p class="mt-3 text-xs text-ink-500">Imprima em folha A4. A ficha do jogo sai deitada, uma página para cada equipe. As fichas individuais saem duas por folha, com linha de recorte. Só nome e número dos atletas vão para a ficha.</p>`, { noFocus: true });
+  }
+
+  async function scoutPdf(kind) {
+    const t = ctx.t;
+    const sel = document.getElementById('scout-match');
+    const matchId = sel ? sel.value : '';
+    UI.modal('Fichas de scout', '<p class="text-sm text-ink-600" id="scout-status">Montando as fichas em PDF...</p>', { noFocus: true });
+    try {
+      const { doc, model } = await TournamentScout.createPdf(t, matchId ? [matchId] : [], kind);
+      const blob = doc.output('blob');
+      if (lastScout) URL.revokeObjectURL(lastScout.url);
+      const file = typeof File === 'function' ? new File([blob], model.fileName, { type: 'application/pdf' }) : null;
+      lastScout = { url: URL.createObjectURL(blob), file, name: model.fileName };
+      const canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+      const pages = doc.internal.getNumberOfPages();
+      const what = model.kind === 'atleta' ? `${model.cards} ficha${model.cards === 1 ? '' : 's'} individua${model.cards === 1 ? 'l' : 'is'}` : `ficha de ${model.games.length} jogo${model.games.length === 1 ? '' : 's'}`;
+      UI.modal('Fichas de scout', `
+        <div class="rounded-2xl bg-brand-50 border border-brand-100 px-4 py-3 text-sm text-navy-800"><b>Pronto: ${esc(what)}</b>
+          <span class="block text-xs text-ink-600">${pages} página${pages === 1 ? '' : 's'} A4 · ${esc(model.fileName)}</span></div>
+        <div class="mt-4 grid gap-2">
+          <a class="btn-primary btn-lg w-full" href="${esc(lastScout.url)}" target="_blank" rel="noopener">🖨️ Abrir para imprimir</a>
+          ${canShare ? '<button class="btn-outline w-full" data-action="scoutShare">📤 Enviar o PDF (WhatsApp, e-mail, impressora)</button>' : ''}
+          <a class="btn-outline w-full" href="${esc(lastScout.url)}" download="${esc(model.fileName)}">⬇️ Baixar PDF</a>
+          <button class="btn-ghost w-full" data-action="scoutMenu" data-arg="${esc(matchId)}">← Escolher outro jogo</button>
+        </div>
+        <p class="mt-3 text-xs text-ink-500">No celular, abra o PDF e use o menu do leitor (⋮ ou compartilhar) e Imprimir. Marque um risco a cada ação e escreva o total na caixinha.</p>`, { noFocus: true });
+    } catch (err) {
+      const box = document.getElementById('scout-status');
+      if (box) { box.className = 'text-sm text-red-600'; box.textContent = err.message || 'Não deu para gerar as fichas.'; }
+      else UI.toast(err.message || 'Não deu para gerar as fichas.', 'error');
+    }
+  }
+
+  async function scoutShare() {
+    if (!lastScout || !lastScout.file) return;
+    try {
+      await navigator.share({ files: [lastScout.file], title: lastScout.name });
+    } catch (err) {
+      if (err && err.name !== 'AbortError') UI.toast('Não deu para enviar. Use Baixar PDF.', 'error');
+    }
+  }
+
   async function schedulePdf() {
     const t = ctx.t;
     UI.modal('Tabela de jogos', '<p class="text-sm text-ink-600" id="schedule-status">Montando a tabela de jogos em PDF...</p>', { noFocus: true });
@@ -1705,7 +1774,7 @@ const TournamentViews = (() => {
 
   return {
     form, sportChanged, setPreset, customPointsToggle, regToggle, pickFile, clearFile, openFile, fileSlot, parseItem, submitForm, show, refresh, teamModal, addPlayerRow, saveTeam, removeTeam, bulkTeamsModal, saveBulkTeams,
-    addStaffRow, draw, redraw, drawShow, includeTeams, openMatch, openLive, saveMatch, clearMatch, playerCard, copyFeePix, share, togglePublic, makePublic, flyerHero, eventTypeChanged, refereeToggle, deleteTournament, commit, reportPdf, reportShare, schedulePdf, scheduleShare, flyerPdf, flyerShare,
+    addStaffRow, draw, redraw, drawShow, includeTeams, openMatch, openLive, saveMatch, clearMatch, playerCard, copyFeePix, share, togglePublic, makePublic, flyerHero, eventTypeChanged, refereeToggle, deleteTournament, commit, reportPdf, reportShare, schedulePdf, scheduleShare, scoutMenu, scoutPdf, scoutShare, flyerPdf, flyerShare,
     context: () => ctx
   };
 })();
