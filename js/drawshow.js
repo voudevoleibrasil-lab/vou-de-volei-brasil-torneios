@@ -19,7 +19,8 @@
 const DrawShow = (() => {
   'use strict';
 
-  const PASSO = 1600;        // milissegundos entre uma equipe e a próxima
+  const DESTAQUE = 1700;     // quanto tempo a equipe sorteada fica em destaque, sozinha, no meio da tela
+  const PASSO = 2400;        // no modo automático: milissegundos entre uma equipe e a próxima (destaque + "Próximo time...")
   const PAUSA_BLOCO = 900;   // pausa extra ao começar um grupo novo
   const ESPERA_INICIO = 1200; // depois de "Começar", antes da primeira equipe
   const LARGURA = 1080;
@@ -108,7 +109,8 @@ const DrawShow = (() => {
   function itemHtml(t, it) {
     if (it.team) return teamHtml(t, it.team);
     if (it.bye) return `${teamHtml(t, it.bye)}<span class="ds-x">folga</span>`;
-    return `<span class="ds-jogo"><span class="ds-lado">${teamHtml(t, it.home)}</span><span class="ds-x">x</span><span class="ds-lado">${teamHtml(t, it.away)}</span></span>`;
+    const lado = (side, id) => `<span class="ds-lado" data-ds-lado="${side}"><span class="ds-oculto" aria-hidden="true">? ? ?</span><span class="ds-real">${teamHtml(t, id)}</span></span>`;
+    return `<span class="ds-jogo">${lado('home', it.home)}<span class="ds-x">x</span>${lado('away', it.away)}</span>`;
   }
 
   function listHtml(t, p) {
@@ -120,7 +122,9 @@ const DrawShow = (() => {
     return `<div class="ds-lista ${cols} ${size}">${p.blocks.map((b) => `
       <section class="ds-bloco">
         <h3>${esc(b.title)}</h3>
-        <ol>${b.items.map((it) => `<li class="ds-item" data-ds-item="${k++}"><span class="ds-oculto" aria-hidden="true">? ? ?</span><span class="ds-real">${itemHtml(t, it)}</span></li>`).join('')}</ol>
+        <ol>${b.items.map((it) => (it.home || it.away
+          ? `<li class="ds-item ds-item-jogo" data-ds-item="${k++}"><span class="ds-real ds-sempre">${itemHtml(t, it)}</span></li>`
+          : `<li class="ds-item" data-ds-item="${k++}"><span class="ds-oculto" aria-hidden="true">? ? ?</span><span class="ds-real">${itemHtml(t, it)}</span></li>`)).join('')}</ol>
       </section>`).join('')}</div>`;
   }
 
@@ -142,12 +146,13 @@ const DrawShow = (() => {
           <h2 class="ds-titulo">${esc(t.name)}</h2>
           <p class="ds-info">${esc(subtitle(t))}</p>
         </header>
+        <div class="ds-foco" data-ds-foco aria-live="assertive"></div>
         <div class="ds-meio">${p ? listHtml(t, p) : `<div class="ds-espera"><span class="ds-dado" aria-hidden="true">🎲</span><p>As equipes vão aparecer aqui, uma de cada vez.</p></div>`}</div>
         <p class="ds-status" data-ds-status aria-live="polite">${phase === 'pronto' ? 'Ligue a gravação de tela e toque em Começar.' : ''}</p>
         <footer class="ds-rodape">${esc((typeof APP_CONFIG !== 'undefined' && APP_CONFIG.appName) || 'Vou de Vôlei Brasil')} · ${esc(RIGHTS)}</footer>
       </div>
       <div class="ds-controles" data-ds-controles>${controls(phase)}</div>`;
-    if (p) for (let i = 0; i < state.shown; i++) markShown(i, false);
+    if (p) for (let k = 0; k < state.shown; k++) markStep(state.steps[k], false);
     if (state.root.isConnected) setControls(phase);
   }
 
@@ -156,7 +161,13 @@ const DrawShow = (() => {
       return `<button type="button" class="ds-btn ds-btn-principal" data-ds="start">▶ Começar sorteio</button>
         <button type="button" class="ds-btn" data-ds="close">Fechar</button>`;
     }
-    if (phase === 'revelando') return '<button type="button" class="ds-btn ds-btn-discreto" data-ds="skip" aria-label="Mostrar todas as equipes agora">Mostrar tudo</button>';
+    if (phase === 'revelando') {
+      // Quem conduz o sorteio toca em "Sortear próximo time" a cada equipe; "Automático" segue sozinho.
+      const auto = state && state.auto;
+      return `<button type="button" class="ds-btn ds-btn-principal" data-ds="next" ${state && state.busy ? 'disabled' : ''}>🎲 Sortear próximo time</button>
+        <button type="button" class="ds-btn" data-ds="auto" aria-pressed="${auto ? 'true' : 'false'}">${auto ? '⏸ Parar automático' : '⏩ Automático'}</button>
+        <button type="button" class="ds-btn ds-btn-discreto" data-ds="skip" aria-label="Mostrar todas as equipes agora">Mostrar tudo</button>`;
+    }
     return `<button type="button" class="ds-btn ds-btn-principal" data-ds="share">📲 Mandar imagem (Instagram)</button>
       <button type="button" class="ds-btn" data-ds="download">Baixar imagem</button>
       <button type="button" class="ds-btn" data-ds="replay">Repetir</button>
@@ -177,22 +188,107 @@ const DrawShow = (() => {
     if (el) el.textContent = text;
   }
 
-  function markShown(i, fresh) {
-    const li = state.root.querySelector(`[data-ds-item="${i}"]`);
-    if (!li) return;
+  /*
+   * Passos do sorteio: UMA equipe por passo.
+   * Grupos: cada equipe entra no seu grupo e o destaque mostra quem ela vai enfrentar ali.
+   * Jogos (liga ou mata-mata): primeiro sai a equipe da casa ("x ?"), depois o adversário, fechando o confronto.
+   */
+  function buildSteps(p) {
+    const steps = [];
+    if (p.kind === 'groups') {
+      const start = [];
+      let k = 0;
+      p.blocks.forEach((b) => { start.push(k); k += b.items.length; });
+      const deepest = Math.max.apply(null, p.blocks.map((b) => b.items.length));
+      for (let pos = 0; pos < deepest; pos++) {
+        p.blocks.forEach((b, bi) => {
+          const it = b.items[pos];
+          if (!it) return;
+          steps.push({ kind: 'team', team: it.team, i: start[bi] + pos, block: b, n: pos + 1, firstOfBlock: pos > 0 && bi === 0 });
+        });
+      }
+      return steps;
+    }
+    let i = 0;
+    p.blocks.forEach((b) => {
+      b.items.forEach((it, n) => {
+        const base = { i, block: b, n: n + 1, firstOfBlock: n === 0 };
+        if (it.team) steps.push(Object.assign({ kind: 'team', team: it.team }, base));
+        else if (it.bye) steps.push(Object.assign({ kind: 'bye', team: it.bye }, base));
+        else {
+          steps.push(Object.assign({ kind: 'home', team: it.home, other: it.away }, base));
+          steps.push(Object.assign({ kind: 'away', team: it.away, other: it.home }, base, { firstOfBlock: false }));
+        }
+        i += 1;
+      });
+    });
+    return steps;
+  }
+
+  function clearNew() {
     state.root.querySelectorAll('.ds-novo').forEach((x) => x.classList.remove('ds-novo'));
-    li.classList.add('ds-on');
+  }
+
+  function markStep(st, fresh) {
+    if (!st) return;
+    const li = state.root.querySelector(`[data-ds-item="${st.i}"]`);
+    if (!li) return;
+    clearNew();
+    if (st.kind === 'home' || st.kind === 'away') {
+      const lado = li.querySelector(`[data-ds-lado="${st.kind}"]`);
+      if (lado) lado.classList.add('ds-on');
+      if (st.kind === 'away') li.classList.add('ds-on');
+    } else li.classList.add('ds-on');
     if (fresh) li.classList.add('ds-novo');
   }
 
-  // Posição de cada item no plano: para dizer "Grupo A · 2ª equipe" enquanto revela.
-  function where(i) {
-    let k = 0;
-    for (const b of state.p.blocks) {
-      if (i < k + b.items.length) return { block: b, n: i - k + 1, first: i === k };
-      k += b.items.length;
+  // Adversários já sorteados no mesmo grupo (antes desta equipe).
+  function rivalsSoFar(st) {
+    const ids = st.block.items.slice(0, st.n - 1).map((it) => it.team).filter(Boolean);
+    return ids.map((id) => (teamOf(state.t, id) || {}).name).filter(Boolean);
+  }
+
+  function bigTeam(id) {
+    const tm = teamOf(state.t, id);
+    if (!tm) return '<div class="ds-foco-eq"><span class="ds-foco-nome">A definir</span></div>';
+    const logo = tm.logo && tm.logo.url && typeof Media !== 'undefined' ? Media.img(tm.logo.url, '', 'ds-dot-img', 240) : '';
+    return `<div class="ds-foco-eq"><span class="ds-dot ds-foco-dot" style="${logo ? '' : 'background:' + esc(tm.color || COR.navy)}">${logo || esc(initials(tm))}</span><span class="ds-foco-nome">${esc(tm.name)}</span></div>`;
+  }
+
+  function spotlight(st) {
+    const el = state.root.querySelector('[data-ds-foco]');
+    if (!el) return;
+    let etiqueta = '';
+    let corpo = '';
+    let rodape = '';
+    if (st.kind === 'team') {
+      const rivals = rivalsSoFar(st);
+      etiqueta = `${st.block.title} · ${st.n}ª equipe`;
+      corpo = bigTeam(st.team);
+      rodape = rivals.length ? `Vai enfrentar: ${rivals.join(', ')}` : `Abre o ${st.block.title}`;
+    } else if (st.kind === 'bye') {
+      etiqueta = `${st.block.title} · jogo ${st.n}`;
+      corpo = bigTeam(st.team);
+      rodape = 'Passa direto para a próxima fase (folga)';
+    } else if (st.kind === 'home') {
+      etiqueta = `${st.block.title} · jogo ${st.n}`;
+      corpo = `${bigTeam(st.team)}<div class="ds-foco-x">x</div><div class="ds-foco-eq ds-foco-misterio"><span class="ds-foco-nome">? ? ?</span></div>`;
+      rodape = 'Quem será o adversário?';
+    } else {
+      etiqueta = `${st.block.title} · jogo ${st.n}`;
+      corpo = `${bigTeam(st.other)}<div class="ds-foco-x">x</div>${bigTeam(st.team)}`;
+      rodape = 'Confronto definido!';
     }
-    return null;
+    el.innerHTML = `<div class="ds-foco-cartao ${st.kind === 'home' || st.kind === 'away' ? 'ds-foco-jogo' : ''}">
+      <p class="ds-foco-etiqueta">${esc(etiqueta)}</p>${corpo}<p class="ds-foco-rodape">${esc(rodape)}</p></div>`;
+    el.classList.remove('ds-foco-on');
+    void el.offsetWidth; // reinicia a animação de entrada
+    el.classList.add('ds-foco-on');
+  }
+
+  function hideSpotlight() {
+    const el = state && state.root.querySelector('[data-ds-foco]');
+    if (el) { el.classList.remove('ds-foco-on'); el.innerHTML = ''; }
   }
 
   function schedule(fn, ms) {
@@ -206,31 +302,68 @@ const DrawShow = (() => {
     state.timers = [];
   }
 
+  function setBusy(busy) {
+    state.busy = busy;
+    const b = state.root.querySelector('[data-ds="next"]');
+    if (b) b.disabled = busy;
+  }
+
+  /*
+   * Um passo: a equipe sorteada aparece sozinha, grande, com o seu confronto. Depois ela vai para o
+   * seu lugar nos grupos, que ficam à vista com a mensagem "Próximo time...". O passo seguinte só
+   * começa quando alguém toca em "Sortear próximo time" (ou sozinho, no modo Automático).
+   */
   function revealNext() {
-    if (!state) return;
-    const total = countItems(state.p);
-    if (state.shown >= total) { finish(); return; }
-    const i = state.shown;
-    const w = where(i);
-    markShown(i, true);
+    if (!state || state.busy) return;
+    if (state.shown >= state.steps.length) { finish(); return; }
+    const st = state.steps[state.shown];
     state.shown += 1;
-    if (w) setStatus(state.p.kind === 'groups' ? `${w.block.title} · ${w.n}ª equipe` : `${w.block.title} · jogo ${w.n}`);
-    const next = where(state.shown);
-    schedule(revealNext, PASSO + (next && next.first ? PAUSA_BLOCO : 0));
+    setBusy(true);
+    setWaiting(false);
+    spotlight(st);
+    setStatus(st.kind === 'team' ? `${st.block.title} · ${st.n}ª equipe` : `${st.block.title} · jogo ${st.n}`);
+    schedule(() => {
+      hideSpotlight();
+      markStep(st, true);
+      setBusy(false);
+      if (state.shown >= state.steps.length) { schedule(finish, 900); return; }
+      setWaiting(true);
+      const next = state.steps[state.shown];
+      if (state.auto) schedule(revealNext, PASSO - DESTAQUE + (next && next.firstOfBlock ? PAUSA_BLOCO : 0));
+    }, DESTAQUE);
+  }
+
+  // Mensagem entre uma equipe e a próxima.
+  function setWaiting(on) {
+    const el = state.root.querySelector('[data-ds-status]');
+    if (!el) return;
+    el.classList.toggle('ds-proximo', on);
+    if (on) el.innerHTML = '<span class="ds-proximo-txt">Próximo time</span><span class="ds-pontos" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>';
+  }
+
+  function toggleAuto() {
+    state.auto = !state.auto;
+    setControls('revelando');
+    if (state.auto && !state.busy) revealNext();
   }
 
   function finish() {
     clearTimers();
-    const total = countItems(state.p);
-    for (let i = 0; i < total; i++) markShown(i, false);
-    state.root.querySelectorAll('.ds-novo').forEach((x) => x.classList.remove('ds-novo'));
-    state.shown = total;
+    hideSpotlight();
+    state.busy = false;
+    setWaiting(false);
+    state.steps.forEach((st) => markStep(st, false));
+    clearNew();
+    state.shown = state.steps.length;
     setStatus('Sorteio concluído. Boa sorte a todas as equipes!');
     setControls('fim');
   }
 
   function startReveal() {
     state.shown = 0;
+    state.busy = false;
+    state.steps = buildSteps(state.p);
+    hideSpotlight();
     state.root.querySelector('.ds-meio').innerHTML = listHtml(state.t, state.p);
     setControls('revelando');
     setStatus('Sorteando...');
@@ -537,13 +670,18 @@ const DrawShow = (() => {
     const what = b.getAttribute('data-ds');
     if (what === 'start') start();
     else if (what === 'skip') finish();
+    else if (what === 'next') revealNext();
+    else if (what === 'auto') toggleAuto();
     else if (what === 'replay') replay();
     else if (what === 'share') shareImage();
     else if (what === 'download') downloadImage();
     else if (what === 'close') close();
   }
 
-  function onKey(e) { if (e.key === 'Escape') close(); }
+  function onKey(e) {
+    if (e.key === 'Escape') { close(); return; }
+    if (state && state.phase === 'revelando' && (e.key === ' ' || e.key === 'ArrowRight') && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); revealNext(); }
+  }
 
   function open(t, options) {
     close();
@@ -553,7 +691,7 @@ const DrawShow = (() => {
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-modal', 'true');
     root.setAttribute('aria-label', 'Sorteio para o Instagram');
-    state = { t, root, onStart: o.onStart || null, onClose: o.onClose || null, p: o.onStart ? null : plan(t), phase: 'pronto', shown: 0, timers: [], file: null, drawn: false };
+    state = { t, root, onStart: o.onStart || null, onClose: o.onClose || null, p: o.onStart ? null : plan(t), phase: 'pronto', shown: 0, timers: [], file: null, drawn: false, auto: !!o.auto, busy: false };
     document.body.appendChild(root);
     state.prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -580,5 +718,5 @@ const DrawShow = (() => {
     if (s.onClose) s.onClose(s.drawn);
   }
 
-  return Object.freeze({ open, close, plan, layout, buildImage, fileName, PASSO, PAUSA_BLOCO, LARGURA, ALTURA, isOpen: () => !!state, _state: () => state });
+  return Object.freeze({ open, close, plan, buildSteps, layout, buildImage, fileName, DESTAQUE, PASSO, PAUSA_BLOCO, LARGURA, ALTURA, isOpen: () => !!state, _state: () => state });
 })();

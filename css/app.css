@@ -230,6 +230,23 @@ body { background: #fbfdfc; }
 .ds-titulo { margin-top: 2cqw; font: 800 6.4cqw/1.1 Outfit, sans-serif; color: #fff; text-wrap: balance; }
 .ds-info { margin-top: 1.5cqw; font-size: 3cqw; color: rgba(255, 255, 255, .78); }
 .ds-meio { flex: 1; min-height: 0; padding: 2cqw 5cqw; display: flex; flex-direction: column; justify-content: center; }
+/* Destaque: a equipe sorteada aparece sozinha, grande, antes de ir para o seu lugar na lista. */
+.ds-foco { position: absolute; inset: 0; z-index: 2; display: none; align-items: center; justify-content: center; padding: 6cqw;
+  background: radial-gradient(circle at 50% 50%, rgba(6, 59, 116, .55), rgba(2, 26, 53, .88)); pointer-events: none; }
+.ds-foco.ds-foco-on { display: flex; }
+.ds-foco-cartao { width: 100%; background: #fff; color: #063b74; border-radius: 6cqw; padding: 7cqw 6cqw; text-align: center;
+  box-shadow: 0 0 0 1.2cqw #facc15, 0 6cqw 16cqw -4cqw rgba(0, 0, 0, .7); animation: ds-foco-entra .55s cubic-bezier(.2, .9, .25, 1.2) both; }
+@keyframes ds-foco-entra { from { opacity: 0; transform: scale(.6) rotate(-3deg); } to { opacity: 1; transform: none; } }
+.ds-foco-etiqueta { font: 800 4cqw/1 Outfit, sans-serif; color: #1fae58; text-transform: uppercase; letter-spacing: .12em; }
+.ds-foco-eq { margin-top: 4cqw; display: flex; flex-direction: column; align-items: center; gap: 3cqw; }
+.ds-foco .ds-foco-dot { width: 26cqw; height: 26cqw; font-size: 9cqw; }
+.ds-foco-nome { font: 800 8.5cqw/1.08 Outfit, sans-serif; color: #063b74; overflow-wrap: break-word; max-width: 100%; }
+.ds-foco .ds-foco-jogo .ds-foco-dot { width: 17cqw; height: 17cqw; font-size: 6cqw; }
+.ds-foco-jogo .ds-foco-nome { font-size: 6.6cqw; }
+.ds-foco-jogo .ds-foco-eq { margin-top: 2cqw; }
+.ds-foco-x { margin-top: 2.5cqw; font: 800 7cqw/1 Outfit, sans-serif; color: #facc15; -webkit-text-stroke: .3cqw #063b74; }
+.ds-foco-misterio .ds-foco-nome { color: #aecbeb; letter-spacing: .2em; }
+.ds-foco-rodape { margin-top: 4.5cqw; font: 700 4cqw/1.3 Outfit, sans-serif; color: #2f3a4a; }
 .ds-espera { text-align: center; color: rgba(255, 255, 255, .8); font-size: 3.6cqw; }
 .ds-dado { display: block; font-size: 16cqw; margin-bottom: 3cqw; animation: ds-pulsa 1.6s ease-in-out infinite; }
 @keyframes ds-pulsa { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.08) rotate(8deg); } }
@@ -242,6 +259,11 @@ body { background: #fbfdfc; }
 .ds-oculto { color: #aecbeb; font: 800 3.6cqw/1 Outfit, sans-serif; letter-spacing: .3em; }
 .ds-real { display: none; align-items: center; gap: 2cqw; min-width: 0; width: 100%; }
 .ds-item.ds-on .ds-oculto { display: none; }
+.ds-real.ds-sempre { display: flex; }
+.ds-lado > .ds-real { display: none; }
+.ds-lado.ds-on > .ds-oculto { display: none; }
+.ds-lado.ds-on > .ds-real { display: flex; animation: ds-entra .7s cubic-bezier(.2, .8, .2, 1) both; }
+.ds-lado > .ds-oculto { font-size: 3cqw; }
 .ds-item.ds-on .ds-real { display: flex; animation: ds-entra .7s cubic-bezier(.2, .8, .2, 1) both; }
 .ds-item.ds-novo { border-radius: 2cqw; box-shadow: 0 0 0 .7cqw #facc15; background: #fef9c3; margin: 0 -1.5cqw; padding: 0 1.5cqw; }
 @keyframes ds-entra { from { opacity: 0; transform: translateY(2cqw) scale(.92); } to { opacity: 1; transform: none; } }
@@ -265,5 +287,11 @@ body { background: #fbfdfc; }
   color: #fff; font-weight: 700; font-size: 15px; cursor: pointer; }
 .ds-btn-principal { background: #1fae58; border-color: #1fae58; box-shadow: 0 10px 24px -10px rgba(31, 174, 88, .8); }
 .ds-btn-discreto { min-height: 36px; padding: .4rem .9rem; font-size: 12px; opacity: .55; }
-.ds-controles:has(.ds-btn-discreto) { justify-content: flex-end; }
-@media (prefers-reduced-motion: reduce) { .ds-item.ds-on .ds-real, .ds-dado { animation: none; } }
+.ds-btn:disabled { opacity: .45; cursor: default; box-shadow: none; }
+.ds-btn[aria-pressed="true"] { background: #facc15; border-color: #facc15; color: #063b74; }
+.ds-status.ds-proximo { font-size: 5.4cqw; color: #fff; }
+.ds-proximo-txt { text-transform: uppercase; letter-spacing: .08em; }
+.ds-pontos i { font-style: normal; display: inline-block; animation: ds-pisca 1.2s infinite both; }
+.ds-pontos i:nth-child(2) { animation-delay: .2s; } .ds-pontos i:nth-child(3) { animation-delay: .4s; }
+@keyframes ds-pisca { 0%, 80%, 100% { opacity: .15; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ds-item.ds-on .ds-real, .ds-dado, .ds-foco-cartao, .ds-lado.ds-on > .ds-real { animation: none; } }
