@@ -219,7 +219,7 @@ const RegViews = (() => {
     const t = ctx().t;
     const r = find(id);
     if (!r || r.status !== 'pendente') return;
-    if ((t.matches || []).length) { UI.toast('O sorteio já foi feito. Refaça o sorteio na aba Jogos para incluir mais equipes.', 'error'); return; }
+    if (TournamentEngine.drawStarted(t)) { UI.toast('Algum jogo já começou. Para incluir mais equipes, refaça o sorteio na aba Jogos.', 'error'); return; }
     if ((t.teams || []).some((tm) => tm.registrationId === r.id)) return;
     const E = TournamentEngine;
     t.teams = t.teams || [];

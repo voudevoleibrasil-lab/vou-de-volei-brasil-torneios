@@ -212,3 +212,58 @@ body { background: #fbfdfc; }
 .tabs-arrow-left { left: -.25rem; }
 .tabs-arrow-right { right: -.25rem; }
 @media (prefers-reduced-motion: reduce) { .tabs-track { scroll-behavior: auto; } }
+
+/* --------------------------------------------------------------------------
+   Sorteio para o Instagram (js/drawshow.js): tela cheia, em pé (9:16), para gravar a tela
+   e postar no Story. Tamanhos em cqw (largura do palco), para ficar igual em qualquer celular.
+   -------------------------------------------------------------------------- */
+.ds { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: #021a35; color: #fff; overscroll-behavior: contain; }
+.ds-palco { container-type: inline-size; position: relative; display: flex; flex-direction: column; overflow: hidden;
+  width: min(100vw, calc((100dvh - var(--ds-ctrl, 0px)) * 9 / 16)); height: min(calc(100dvh - var(--ds-ctrl, 0px)), calc(100vw * 16 / 9));
+  background: linear-gradient(180deg, #021a35 0%, #063b74 55%, #0a4d94 100%); border-top: 1.2cqw solid var(--green, #1fae58); }
+.ds-topo { text-align: center; padding: 5cqw 6cqw 2cqw; }
+.ds-logo { display: inline-flex; align-items: center; justify-content: center; width: 22cqw; height: 22cqw; border-radius: 4cqw; background: #fff; padding: 1.5cqw;
+  box-shadow: 0 2cqw 6cqw -2cqw rgba(0, 0, 0, .5); }
+.ds-logo-img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.ds-tag { margin-top: 3cqw; font: 800 3.2cqw/1 Outfit, sans-serif; letter-spacing: .25em; color: #3cc774; text-transform: uppercase; }
+.ds-titulo { margin-top: 2cqw; font: 800 6.4cqw/1.1 Outfit, sans-serif; color: #fff; text-wrap: balance; }
+.ds-info { margin-top: 1.5cqw; font-size: 3cqw; color: rgba(255, 255, 255, .78); }
+.ds-meio { flex: 1; min-height: 0; padding: 2cqw 5cqw; display: flex; flex-direction: column; justify-content: center; }
+.ds-espera { text-align: center; color: rgba(255, 255, 255, .8); font-size: 3.6cqw; }
+.ds-dado { display: block; font-size: 16cqw; margin-bottom: 3cqw; animation: ds-pulsa 1.6s ease-in-out infinite; }
+@keyframes ds-pulsa { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.08) rotate(8deg); } }
+.ds-lista { display: grid; gap: 3cqw; align-content: center; }
+.ds-lista.ds-2col { grid-template-columns: 1fr 1fr; }
+.ds-bloco { background: #fff; color: #063b74; border-radius: 3.5cqw; padding: 3cqw 3.5cqw; box-shadow: 0 2cqw 6cqw -3cqw rgba(0, 0, 0, .5); min-width: 0; }
+.ds-bloco h3 { font: 800 3.6cqw/1 Outfit, sans-serif; color: #1fae58; text-transform: uppercase; letter-spacing: .06em; }
+.ds-bloco ol { margin-top: 2cqw; display: grid; gap: 1.6cqw; }
+.ds-item { position: relative; display: flex; align-items: center; min-height: 7cqw; min-width: 0; }
+.ds-oculto { color: #aecbeb; font: 800 3.6cqw/1 Outfit, sans-serif; letter-spacing: .3em; }
+.ds-real { display: none; align-items: center; gap: 2cqw; min-width: 0; width: 100%; }
+.ds-item.ds-on .ds-oculto { display: none; }
+.ds-item.ds-on .ds-real { display: flex; animation: ds-entra .7s cubic-bezier(.2, .8, .2, 1) both; }
+.ds-item.ds-novo { border-radius: 2cqw; box-shadow: 0 0 0 .7cqw #facc15; background: #fef9c3; margin: 0 -1.5cqw; padding: 0 1.5cqw; }
+@keyframes ds-entra { from { opacity: 0; transform: translateY(2cqw) scale(.92); } to { opacity: 1; transform: none; } }
+.ds-dot { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 7cqw; height: 7cqw; border-radius: 999px; overflow: hidden;
+  background: #fff; color: #fff; font: 800 2.6cqw/1 Outfit, sans-serif; }
+.ds-dot-img { width: 100%; height: 100%; object-fit: cover; }
+.ds-nome-eq { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: break-word;
+  text-align: left; font: 700 4cqw/1.12 Outfit, sans-serif; color: #063b74; }
+.ds-2col .ds-nome-eq { font-size: 3.5cqw; }
+.ds-jogo { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 2cqw; width: 100%; }
+.ds-lado { display: flex; align-items: center; gap: 1.6cqw; min-width: 0; }
+.ds-x { font: 800 3.2cqw/1 Outfit, sans-serif; color: #7b8798; }
+.ds-menor .ds-item { min-height: 5.6cqw; } .ds-menor .ds-dot { width: 5.6cqw; height: 5.6cqw; font-size: 2.1cqw; } .ds-menor .ds-nome-eq { font-size: 3.2cqw; }
+.ds-mini .ds-item { min-height: 4.6cqw; } .ds-mini .ds-dot { width: 4.6cqw; height: 4.6cqw; font-size: 2cqw; } .ds-mini .ds-nome-eq { font-size: 2.7cqw; }
+.ds-mini .ds-bloco ol, .ds-menor .ds-bloco ol { gap: 1cqw; } .ds-mini .ds-bloco { padding: 2.2cqw 2.6cqw; }
+.ds-status { min-height: 8cqw; padding: 0 6cqw; text-align: center; font: 700 3.8cqw/1.3 Outfit, sans-serif; color: #facc15; }
+.ds-rodape { padding: 2cqw 5cqw 4cqw; text-align: center; font-size: 2.4cqw; color: rgba(255, 255, 255, .6); }
+.ds-controles { flex-shrink: 0; width: 100%; max-width: 560px; display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem;
+  padding: .7rem 1rem calc(.7rem + env(safe-area-inset-bottom)); }
+.ds-btn { min-height: 48px; padding: .7rem 1.2rem; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .1);
+  color: #fff; font-weight: 700; font-size: 15px; cursor: pointer; }
+.ds-btn-principal { background: #1fae58; border-color: #1fae58; box-shadow: 0 10px 24px -10px rgba(31, 174, 88, .8); }
+.ds-btn-discreto { min-height: 36px; padding: .4rem .9rem; font-size: 12px; opacity: .55; }
+.ds-controles:has(.ds-btn-discreto) { justify-content: flex-end; }
+@media (prefers-reduced-motion: reduce) { .ds-item.ds-on .ds-real, .ds-dado { animation: none; } }

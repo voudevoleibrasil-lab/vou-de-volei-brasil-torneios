@@ -204,6 +204,26 @@
 
   // ---------------------------------------------------------------- geração da tabela
 
+  function groupMatches(g, turns) {
+    const out = [];
+    roundRobin(g.teamIds, turns).forEach((pairs, r) => {
+      pairs.forEach(([a, b]) => out.push(newMatch({ stage: 'grupo', groupId: g.id, round: r + 1, roundName: 'Rodada ' + (r + 1), home: a, away: b })));
+    });
+    return out;
+  }
+
+  // Mata-mata depois dos grupos: começa na rodada seguinte à última rodada de grupo.
+  function groupKnockout(t) {
+    const s = t.settings || {};
+    const maxRound = (t.matches || []).filter((m) => m.stage === 'grupo').reduce((n, m) => Math.max(n, m.round), 0);
+    const perGroup = Math.max(1, Math.min(Number(s.qualifiersPerGroup) || 2, Math.min.apply(null, t.groups.map((g) => g.teamIds.length))));
+    const entrants = groupQualifiers(t.groups, perGroup);
+    if (entrants.length < 2) return [];
+    const ko = buildKnockout(entrants, { startRound: maxRound + 1, thirdPlace: !!s.thirdPlace });
+    avoidSameGroupClashes(ko);
+    return ko;
+  }
+
   function generate(t, rng) {
     const teams = (t.teams || []).slice();
     const s = t.settings || (t.settings = {});
@@ -220,20 +240,8 @@
       const groupCount = Math.max(1, Number(s.groupCount) || 2);
       if (teams.length < groupCount * 2) throw new Error('Com ' + groupCount + ' grupos, são necessários pelo menos ' + groupCount * 2 + ' participantes.');
       t.groups = drawGroups(teams, groupCount, s.seeding === 'cabecas', rng);
-      let maxRound = 0;
-      t.groups.forEach((g) => {
-        roundRobin(g.teamIds, s.turns || 1).forEach((pairs, r) => {
-          maxRound = Math.max(maxRound, r + 1);
-          pairs.forEach(([a, b]) => t.matches.push(newMatch({ stage: 'grupo', groupId: g.id, round: r + 1, roundName: 'Rodada ' + (r + 1), home: a, away: b })));
-        });
-      });
-      const perGroup = Math.max(1, Math.min(Number(s.qualifiersPerGroup) || 2, Math.min.apply(null, t.groups.map((g) => g.teamIds.length))));
-      const entrants = groupQualifiers(t.groups, perGroup);
-      if (entrants.length >= 2) {
-        const ko = buildKnockout(entrants, { startRound: maxRound + 1, thirdPlace: !!s.thirdPlace });
-        avoidSameGroupClashes(ko);
-        t.matches.push.apply(t.matches, ko);
-      }
+      t.groups.forEach((g) => { t.matches.push.apply(t.matches, groupMatches(g, s.turns || 1)); });
+      t.matches.push.apply(t.matches, groupKnockout(t));
     } else {
       const ordered = s.seeding === 'cabecas'
         ? shuffle(teams.filter((tm) => tm.seed), rng).concat(shuffle(teams.filter((tm) => !tm.seed), rng))
@@ -243,6 +251,93 @@
     t.drawnAt = new Date().toISOString();
     resolve(t);
     return t;
+  }
+
+  // ---------------------------------------------------------------- incluir equipe depois do sorteio
+
+  // Equipes cadastradas que ainda não estão na tabela sorteada.
+  function teamsOutsideDraw(t) {
+    if (!(t.matches || []).length) return [];
+    const inDraw = new Set();
+    (t.groups || []).forEach((g) => g.teamIds.forEach((id) => inDraw.add(id)));
+    (t.matches || []).forEach((m) => {
+      [m.home, m.away, m.byeWinner].forEach((id) => { if (id) inDraw.add(id); });
+      [m.homeSrc, m.awaySrc].forEach((src) => { if (src && src.t === 'team') inDraw.add(src.id); });
+    });
+    return (t.teams || []).filter((tm) => !inDraw.has(tm.id));
+  }
+
+  // Algum jogo já começou (ao vivo, encerrado, W.O. ou com placar lançado)?
+  function drawStarted(t) {
+    return (t.matches || []).some((m) => m.status === 'encerrado' || m.status === 'aovivo' || m.wo || m.score);
+  }
+
+  /*
+   * Põe na tabela as equipes cadastradas depois do sorteio, sem refazer o resto.
+   * - Grupos: cada equipe nova vai para o grupo com menos equipes (empate: sorteado). Só os jogos
+   *   desse grupo e o mata-mata são refeitos; os outros grupos ficam como estão, com data e quadra.
+   * - Liga: a tabela de rodadas é montada de novo, com a mesma ordem e a equipe nova no fim.
+   * - Mata-mata: a equipe nova entra numa vaga de folga (BYE) sorteada. Sem vaga, use Refazer sorteio.
+   * Só vale antes de qualquer jogo começar. Devolve [{ team, place }] para mostrar ao organizador.
+   */
+  function addTeamsToDraw(t, rng) {
+    if (!(t.matches || []).length) throw new Error('Faça o sorteio primeiro.');
+    if (drawStarted(t)) throw new Error('Algum jogo já começou. Para incluir equipe agora, use Refazer sorteio (apaga os placares).');
+    const novas = teamsOutsideDraw(t);
+    if (!novas.length) throw new Error('Todas as equipes cadastradas já estão no sorteio.');
+    const s = t.settings || (t.settings = {});
+    const added = [];
+
+    if (t.format === 'grupos' && (t.groups || []).length) {
+      const changed = new Set();
+      shuffle(novas, rng).forEach((tm) => {
+        const min = Math.min.apply(null, t.groups.map((g) => g.teamIds.length));
+        const g = shuffle(t.groups.filter((x) => x.teamIds.length === min), rng)[0];
+        g.teamIds.push(tm.id);
+        changed.add(g.id);
+        added.push({ team: tm, place: g.name });
+      });
+      const keep = t.matches.filter((m) => m.stage === 'grupo' && !changed.has(m.groupId));
+      const fresh = [];
+      t.groups.filter((g) => changed.has(g.id)).forEach((g) => fresh.push.apply(fresh, groupMatches(g, s.turns || 1)));
+      const oldKo = t.matches.filter((m) => m.stage === 'mata');
+      t.matches = keep.concat(fresh);
+      const ko = groupKnockout(t);
+      // Mantém data, horário e quadra já marcados no mata-mata, pela mesma fase e posição.
+      ko.forEach((m) => {
+        const o = oldKo.find((x) => x.roundName === m.roundName && x.slot === m.slot && !!x.thirdPlace === !!m.thirdPlace);
+        if (o) { m.date = o.date; m.time = o.time; m.court = o.court; }
+      });
+      t.matches.push.apply(t.matches, ko);
+    } else if (t.format === 'liga') {
+      const order = [];
+      t.matches.forEach((m) => [m.home, m.away].forEach((id) => { if (id && !order.includes(id)) order.push(id); }));
+      shuffle(novas, rng).forEach((tm) => { order.push(tm.id); added.push({ team: tm, place: 'Liga' }); });
+      t.matches = [];
+      roundRobin(order, s.turns || 1).forEach((pairs, r) => {
+        pairs.forEach(([a, b]) => t.matches.push(newMatch({ stage: 'liga', round: r + 1, roundName: 'Rodada ' + (r + 1), home: a, away: b })));
+      });
+    } else {
+      const first = Math.min.apply(null, t.matches.filter((m) => m.stage === 'mata').map((m) => m.round));
+      const vagas = shuffle(t.matches.filter((m) => m.stage === 'mata' && m.round === first && m.status === 'bye'
+        && ((m.homeSrc && m.homeSrc.t === 'bye') !== (m.awaySrc && m.awaySrc.t === 'bye'))), rng);
+      if (vagas.length < novas.length) {
+        throw new Error(vagas.length
+          ? 'A chave só tem ' + vagas.length + ' vaga(s) de folga. Para incluir mais equipes, use Refazer sorteio.'
+          : 'A chave está completa, sem vaga de folga. Para incluir equipe, use Refazer sorteio.');
+      }
+      shuffle(novas, rng).forEach((tm, i) => {
+        const m = vagas[i];
+        const side = m.homeSrc.t === 'bye' ? 'homeSrc' : 'awaySrc';
+        m[side] = { t: 'team', id: tm.id };
+        m.status = 'agendado';
+        m.byeWinner = null;
+        added.push({ team: tm, place: m.roundName || 'Mata-mata' });
+      });
+    }
+    t.drawUpdatedAt = new Date().toISOString();
+    resolve(t);
+    return added;
   }
 
   // ---------------------------------------------------------------- resultado de um jogo
@@ -812,7 +907,7 @@
   }
 
   const api = {
-    uid, shuffle, setRules, drawGroups, roundRobin, bracketOrder, buildKnockout, groupQualifiers, generate,
+    uid, shuffle, setRules, drawGroups, roundRobin, bracketOrder, buildKnockout, groupQualifiers, generate, teamsOutsideDraw, drawStarted, addTeamsToDraw,
     matchResult, validateSets, standings, groupStandings, leagueStandings, groupsComplete, resolve,
     finalMatch, isFinished, placements, publicSummary, refereeFee, REFEREE_FEE_PAYERS, EVENT_TYPES, eventType, eventPhrase, refereeChoice, startTime, dateRange, allPlayers, playerTotals, leaders, awards, teamHighlights,
     teamRanking, athleteProfile, placementPoints, performanceIndex, withDerived, customPoints, sportOf

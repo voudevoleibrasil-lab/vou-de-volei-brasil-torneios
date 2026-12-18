@@ -1,0 +1,584 @@
+/*
+ * Direitos: © Antero Consultoria e Registro de Marcas. Todos os direitos reservados.
+ *
+ * Sorteio para o Instagram: tela cheia, em pé (formato do Story, 9:16), que revela o sorteio
+ * uma equipe de cada vez, devagar, com a logo e o nome do evento. Feita para gravar a tela do
+ * celular e postar no Story ou no Reels, e para mandar a imagem do resultado pelo menu de
+ * compartilhar do Android (o Instagram aparece na lista).
+ *
+ * Dois usos:
+ *   DrawShow.open(t, { onStart })  sorteio novo: o sorteio só acontece quando a pessoa toca em
+ *                                  "Começar" (dá tempo de ligar a gravação de tela antes);
+ *   DrawShow.open(t)               repete a revelação de um sorteio já feito, sem mudar nada.
+ *
+ * Partes puras (fáceis de testar): plan(t) diz o que é revelado e em que ordem;
+ * layout(plan, w, h, maxRow) calcula onde cada bloco fica na imagem.
+ * A imagem é desenhada num <canvas> de 1080 x 1920 px; as fotos entram como data URL
+ * (TournamentReport.imageData), então o canvas nunca fica "sujo" e pode ser exportado.
+ */
+const DrawShow = (() => {
+  'use strict';
+
+  const PASSO = 1600;        // milissegundos entre uma equipe e a próxima
+  const PAUSA_BLOCO = 900;   // pausa extra ao começar um grupo novo
+  const ESPERA_INICIO = 1200; // depois de "Começar", antes da primeira equipe
+  const LARGURA = 1080;
+  const ALTURA = 1920;
+  const COR = Object.freeze({ navy: '#063b74', navyEscuro: '#021a35', verde: '#1fae58', verdeClaro: '#3cc774', sol: '#facc15', branco: '#ffffff', tinta: '#2f3a4a' });
+  const RIGHTS = '© Antero Consultoria e Registro de Marcas';
+
+  const esc = (s) => (typeof UI !== 'undefined' ? UI.esc(s) : String(s == null ? '' : s));
+  const teamOf = (t, id) => (t.teams || []).find((x) => x.id === id) || null;
+  const initials = (tm) => String((tm && (tm.shortName || tm.name)) || '?').slice(0, 3).toUpperCase();
+
+  // ------------------------------------------------------------------ o que é revelado
+
+  /*
+   * Grupos: cada grupo é um bloco e cada equipe é um item.
+   * Sem grupos (todos contra todos ou mata-mata): um bloco com os jogos da primeira rodada.
+   */
+  function plan(t) {
+    const groups = t.groups || [];
+    if (groups.length) {
+      return {
+        kind: 'groups',
+        blocks: groups.map((g) => ({ title: g.name, items: (g.teamIds || []).map((id) => ({ team: id })) }))
+      };
+    }
+    const matches = t.matches || [];
+    if (!matches.length) return { kind: 'empty', blocks: [] };
+    const first = Math.min.apply(null, matches.map((m) => m.round));
+    const list = matches.filter((m) => m.round === first && !m.thirdPlace);
+    const title = (list[0] && list[0].stage === 'mata' && list[0].roundName) || (first === 1 ? '1ª rodada' : 'Rodada ' + first);
+    return {
+      kind: 'matches',
+      blocks: [{
+        title,
+        items: list.map((m) => (m.status === 'bye' ? { bye: m.byeWinner } : { home: m.home, away: m.away }))
+      }]
+    };
+  }
+
+  const countItems = (p) => p.blocks.reduce((n, b) => n + b.items.length, 0);
+
+  /*
+   * Posição dos blocos na imagem: 2 colunas quando há 2 grupos ou mais, 1 coluna nos jogos.
+   * A altura de cada linha encolhe para tudo caber, entre 46 e 96 px.
+   */
+  function layout(p, w, h, maxRow = 96) {
+    const cols = p.kind === 'groups' && p.blocks.length > 1 ? 2 : 1;
+    const gap = 28;
+    const head = 70;
+    const pad = 22;
+    const colW = Math.floor((w - gap * (cols - 1)) / cols);
+    const columns = Array.from({ length: cols }, () => []);
+    p.blocks.forEach((b, i) => columns[cols === 1 ? 0 : i % cols].push(b));
+    const rowsPerCol = columns.map((c) => c.reduce((n, b) => n + b.items.length, 0));
+    const headsPerCol = columns.map((c) => c.length);
+    let row = maxRow;
+    columns.forEach((c, i) => {
+      const free = h - headsPerCol[i] * (head + pad * 2) - (c.length - 1) * gap;
+      if (rowsPerCol[i]) row = Math.min(row, Math.floor(free / rowsPerCol[i]));
+    });
+    row = Math.max(46, row);
+    const boxes = [];
+    columns.forEach((c, ci) => {
+      let y = 0;
+      c.forEach((b) => {
+        const bh = head + pad * 2 + b.items.length * row;
+        boxes.push({ block: b, x: ci * (colW + gap), y, w: colW, h: bh });
+        y += bh + gap;
+      });
+    });
+    const height = boxes.reduce((m, b) => Math.max(m, b.y + b.h), 0);
+    return { cols, row, head, pad, boxes, height };
+  }
+
+  // ------------------------------------------------------------------ tela
+
+  let state = null;
+
+  function teamHtml(t, id) {
+    const tm = teamOf(t, id);
+    if (!tm) return '<span class="ds-nome-eq ds-vazio">A definir</span>';
+    const logo = tm.logo && tm.logo.url && typeof Media !== 'undefined' ? Media.img(tm.logo.url, '', 'ds-dot-img', 96) : '';
+    return `<span class="ds-dot" style="${logo ? '' : 'background:' + esc(tm.color || COR.navy)}">${logo || esc(initials(tm))}</span><span class="ds-nome-eq">${esc(tm.name)}</span>`;
+  }
+
+  function itemHtml(t, it) {
+    if (it.team) return teamHtml(t, it.team);
+    if (it.bye) return `${teamHtml(t, it.bye)}<span class="ds-x">folga</span>`;
+    return `<span class="ds-jogo"><span class="ds-lado">${teamHtml(t, it.home)}</span><span class="ds-x">x</span><span class="ds-lado">${teamHtml(t, it.away)}</span></span>`;
+  }
+
+  function listHtml(t, p) {
+    if (!p) return '';
+    const n = countItems(p);
+    const size = n > 24 ? 'ds-mini' : n > 14 ? 'ds-menor' : '';
+    const cols = p.kind === 'groups' && p.blocks.length > 1 ? 'ds-2col' : '';
+    let k = 0;
+    return `<div class="ds-lista ${cols} ${size}">${p.blocks.map((b) => `
+      <section class="ds-bloco">
+        <h3>${esc(b.title)}</h3>
+        <ol>${b.items.map((it) => `<li class="ds-item" data-ds-item="${k++}"><span class="ds-oculto" aria-hidden="true">? ? ?</span><span class="ds-real">${itemHtml(t, it)}</span></li>`).join('')}</ol>
+      </section>`).join('')}</div>`;
+  }
+
+  function subtitle(t) {
+    const sport = typeof UI !== 'undefined' ? UI.sportOf(t).name : '';
+    const date = typeof TournamentEngine !== 'undefined' && TournamentEngine.dateRange ? TournamentEngine.dateRange(t, (d) => (typeof UI !== 'undefined' ? UI.date(d) : d)) : '';
+    return [sport, t.category, date].filter(Boolean).join(' · ');
+  }
+
+  function render() {
+    const { t, p, phase } = state;
+    const cover = (t.logo && t.logo.url) || '';
+    const logo = cover && typeof Media !== 'undefined' ? Media.img(cover, '', 'ds-logo-img', 400) : '<img src="assets/img/logo-square.jpg" alt="" class="ds-logo-img" />';
+    state.root.innerHTML = `
+      <div class="ds-palco" data-ds-palco>
+        <header class="ds-topo">
+          <span class="ds-logo">${logo}</span>
+          <p class="ds-tag">Sorteio oficial</p>
+          <h2 class="ds-titulo">${esc(t.name)}</h2>
+          <p class="ds-info">${esc(subtitle(t))}</p>
+        </header>
+        <div class="ds-meio">${p ? listHtml(t, p) : `<div class="ds-espera"><span class="ds-dado" aria-hidden="true">🎲</span><p>As equipes vão aparecer aqui, uma de cada vez.</p></div>`}</div>
+        <p class="ds-status" data-ds-status aria-live="polite">${phase === 'pronto' ? 'Ligue a gravação de tela e toque em Começar.' : ''}</p>
+        <footer class="ds-rodape">${esc((typeof APP_CONFIG !== 'undefined' && APP_CONFIG.appName) || 'Vou de Vôlei Brasil')} · ${esc(RIGHTS)}</footer>
+      </div>
+      <div class="ds-controles" data-ds-controles>${controls(phase)}</div>`;
+    if (p) for (let i = 0; i < state.shown; i++) markShown(i, false);
+    if (state.root.isConnected) setControls(phase);
+  }
+
+  function controls(phase) {
+    if (phase === 'pronto') {
+      return `<button type="button" class="ds-btn ds-btn-principal" data-ds="start">▶ Começar sorteio</button>
+        <button type="button" class="ds-btn" data-ds="close">Fechar</button>`;
+    }
+    if (phase === 'revelando') return '<button type="button" class="ds-btn ds-btn-discreto" data-ds="skip" aria-label="Mostrar todas as equipes agora">Mostrar tudo</button>';
+    return `<button type="button" class="ds-btn ds-btn-principal" data-ds="share">📲 Mandar imagem (Instagram)</button>
+      <button type="button" class="ds-btn" data-ds="download">Baixar imagem</button>
+      <button type="button" class="ds-btn" data-ds="replay">Repetir</button>
+      <button type="button" class="ds-btn" data-ds="close">Fechar</button>`;
+  }
+
+  function setControls(phase) {
+    state.phase = phase;
+    const box = state.root.querySelector('[data-ds-controles]');
+    if (!box) return;
+    box.innerHTML = controls(phase);
+    // O palco encolhe para os botões ficarem embaixo dele, sem cobrir o rodapé.
+    state.root.style.setProperty('--ds-ctrl', box.offsetHeight + 'px');
+  }
+
+  function setStatus(text) {
+    const el = state.root.querySelector('[data-ds-status]');
+    if (el) el.textContent = text;
+  }
+
+  function markShown(i, fresh) {
+    const li = state.root.querySelector(`[data-ds-item="${i}"]`);
+    if (!li) return;
+    state.root.querySelectorAll('.ds-novo').forEach((x) => x.classList.remove('ds-novo'));
+    li.classList.add('ds-on');
+    if (fresh) li.classList.add('ds-novo');
+  }
+
+  // Posição de cada item no plano: para dizer "Grupo A · 2ª equipe" enquanto revela.
+  function where(i) {
+    let k = 0;
+    for (const b of state.p.blocks) {
+      if (i < k + b.items.length) return { block: b, n: i - k + 1, first: i === k };
+      k += b.items.length;
+    }
+    return null;
+  }
+
+  function schedule(fn, ms) {
+    const id = setTimeout(fn, ms);
+    state.timers.push(id);
+  }
+
+  function clearTimers() {
+    if (!state) return;
+    state.timers.forEach(clearTimeout);
+    state.timers = [];
+  }
+
+  function revealNext() {
+    if (!state) return;
+    const total = countItems(state.p);
+    if (state.shown >= total) { finish(); return; }
+    const i = state.shown;
+    const w = where(i);
+    markShown(i, true);
+    state.shown += 1;
+    if (w) setStatus(state.p.kind === 'groups' ? `${w.block.title} · ${w.n}ª equipe` : `${w.block.title} · jogo ${w.n}`);
+    const next = where(state.shown);
+    schedule(revealNext, PASSO + (next && next.first ? PAUSA_BLOCO : 0));
+  }
+
+  function finish() {
+    clearTimers();
+    const total = countItems(state.p);
+    for (let i = 0; i < total; i++) markShown(i, false);
+    state.root.querySelectorAll('.ds-novo').forEach((x) => x.classList.remove('ds-novo'));
+    state.shown = total;
+    setStatus('Sorteio concluído. Boa sorte a todas as equipes!');
+    setControls('fim');
+  }
+
+  function startReveal() {
+    state.shown = 0;
+    state.root.querySelector('.ds-meio').innerHTML = listHtml(state.t, state.p);
+    setControls('revelando');
+    setStatus('Sorteando...');
+    schedule(revealNext, ESPERA_INICIO);
+  }
+
+  function start() {
+    if (state.onStart) {
+      try {
+        const t = state.onStart();
+        if (t) state.t = t;
+      } catch (err) {
+        if (typeof UI !== 'undefined') UI.toast(err.message || 'Não foi possível fazer o sorteio.', 'error');
+        close();
+        return;
+      }
+      state.onStart = null; // o sorteio acontece uma vez só; "Repetir" só mostra de novo
+      state.drawn = true;
+    }
+    state.p = plan(state.t);
+    if (!countItems(state.p)) { if (typeof UI !== 'undefined') UI.toast('Ainda não há sorteio para mostrar.', 'error'); close(); return; }
+    enterFullscreen();
+    startReveal();
+  }
+
+  function replay() {
+    clearTimers();
+    startReveal();
+  }
+
+  // ------------------------------------------------------------------ imagem do resultado
+
+  async function loadImage(src) {
+    if (!src) return null;
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+
+  async function dataOf(url, max) {
+    const R = typeof TournamentReport !== 'undefined' ? TournamentReport : null;
+    if (!R || !url) return null;
+    try {
+      const d = await R.imageData(url, max);
+      return d ? d.data : null;
+    } catch (err) { return null; }
+  }
+
+  function roundRect(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+
+  function fitText(g, text, maxW) {
+    let s = String(text || '');
+    if (g.measureText(s).width <= maxW) return s;
+    while (s.length > 1 && g.measureText(s + '…').width > maxW) s = s.slice(0, -1);
+    return s.trimEnd() + '…';
+  }
+
+  function wrap(g, text, maxW, maxLines) {
+    const words = String(text || '').split(/\s+/);
+    const lines = [];
+    let line = '';
+    words.forEach((w) => {
+      const tryLine = line ? line + ' ' + w : w;
+      if (g.measureText(tryLine).width <= maxW || !line) line = tryLine;
+      else { lines.push(line); line = w; }
+    });
+    if (line) lines.push(line);
+    if (lines.length > maxLines) {
+      const kept = lines.slice(0, maxLines);
+      kept[maxLines - 1] = fitText(g, lines.slice(maxLines - 1).join(' '), maxW);
+      return kept;
+    }
+    return lines;
+  }
+
+  function drawTeam(g, t, id, x, y, maxW, size, logos) {
+    const tm = teamOf(t, id);
+    const r = size * 0.62;
+    const cx = x + r;
+    const cy = y;
+    const img = tm && logos[tm.id];
+    g.save();
+    g.beginPath();
+    g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.closePath();
+    if (img) {
+      g.fillStyle = COR.branco;
+      g.fill();
+      g.clip();
+      g.drawImage(img, cx - r, cy - r, r * 2, r * 2);
+    } else {
+      g.fillStyle = (tm && tm.color) || COR.navy;
+      g.fill();
+      g.fillStyle = COR.branco;
+      g.font = `800 ${Math.round(size * 0.42)}px Outfit, "DM Sans", sans-serif`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(initials(tm), cx, cy + 1);
+    }
+    g.restore();
+    // Nome: uma linha se couber; senão, duas linhas com letra um pouco menor.
+    const name = tm ? tm.name : 'A definir';
+    const tx = x + r * 2 + 18;
+    const tw = maxW - r * 2 - 18;
+    let fs = Math.round(size * 0.6);
+    g.fillStyle = COR.navy;
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    g.font = `700 ${fs}px Outfit, "DM Sans", sans-serif`;
+    if (g.measureText(name).width <= tw) { g.fillText(name, tx, cy + 1); return; }
+    fs = Math.round(size * 0.48);
+    g.font = `700 ${fs}px Outfit, "DM Sans", sans-serif`;
+    const lines = wrap(g, name, tw, 2);
+    const lh = fs * 1.12;
+    lines.forEach((ln, i) => g.fillText(ln, tx, cy + 1 + (i - (lines.length - 1) / 2) * lh));
+  }
+
+  async function buildImage(t, p) {
+    const canvas = document.createElement('canvas');
+    canvas.width = LARGURA;
+    canvas.height = ALTURA;
+    const g = canvas.getContext('2d');
+    if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (err) { /* segue com a fonte do sistema */ } }
+
+    // Fundo da marca
+    const bg = g.createLinearGradient(0, 0, 0, ALTURA);
+    bg.addColorStop(0, COR.navyEscuro);
+    bg.addColorStop(0.55, COR.navy);
+    bg.addColorStop(1, '#0a4d94');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, LARGURA, ALTURA);
+    g.fillStyle = COR.verde;
+    g.fillRect(0, 0, LARGURA, 14);
+
+    // Logo do evento (ou da plataforma) num cartão branco
+    const logoSrc = (t.logo && t.logo.url && typeof Media !== 'undefined') ? await dataOf(Media.imageSrc(t.logo.url, 600), 600) : null;
+    const logo = await loadImage(logoSrc || (await dataOf('assets/img/logo-square.jpg', 400)));
+    const L = 250;
+    const lx = (LARGURA - L) / 2;
+    const ly = 70;
+    g.fillStyle = COR.branco;
+    roundRect(g, lx, ly, L, L, 40);
+    g.fill();
+    if (logo) {
+      const s = Math.min((L - 30) / logo.width, (L - 30) / logo.height);
+      const w = logo.width * s;
+      const h = logo.height * s;
+      g.drawImage(logo, lx + (L - w) / 2, ly + (L - h) / 2, w, h);
+    }
+
+    // Títulos
+    g.textAlign = 'center';
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = COR.verdeClaro;
+    g.font = '800 34px Outfit, "DM Sans", sans-serif';
+    g.fillText('SORTEIO OFICIAL', LARGURA / 2, ly + L + 70);
+    g.fillStyle = COR.branco;
+    g.font = '800 64px Outfit, "DM Sans", sans-serif';
+    const lines = wrap(g, t.name, LARGURA - 140, 2);
+    let y = ly + L + 150;
+    lines.forEach((ln) => { g.fillText(ln, LARGURA / 2, y); y += 74; });
+    g.fillStyle = 'rgba(255,255,255,.78)';
+    g.font = '500 32px "DM Sans", sans-serif';
+    g.fillText(fitText(g, subtitle(t), LARGURA - 140), LARGURA / 2, y);
+    y += 50;
+
+    // Grupos ou jogos
+    const logos = {};
+    for (const tm of t.teams || []) {
+      if (tm.logo && tm.logo.url && typeof Media !== 'undefined') {
+        const d = await dataOf(Media.imageSrc(tm.logo.url, 160), 160);
+        const img = await loadImage(d);
+        if (img) logos[tm.id] = img;
+      }
+    }
+    const top = y + 10;
+    const bottom = ALTURA - 150;
+    const margin = 70;
+    const L2 = layout(p, LARGURA - margin * 2, bottom - top, 120);
+    const offset = Math.max(0, Math.floor((bottom - top - L2.height) / 2));
+    L2.boxes.forEach((bx) => {
+      const x = margin + bx.x;
+      const by = top + offset + bx.y;
+      g.fillStyle = COR.branco;
+      roundRect(g, x, by, bx.w, bx.h, 30);
+      g.fill();
+      g.fillStyle = COR.verde;
+      g.font = '800 36px Outfit, "DM Sans", sans-serif';
+      g.textAlign = 'left';
+      g.textBaseline = 'middle';
+      g.fillText(String(bx.block.title || '').toUpperCase(), x + 30, by + L2.pad + L2.head / 2);
+      const size = Math.min(56, L2.row * 0.72);
+      bx.block.items.forEach((it, n) => {
+        const cy = by + L2.pad + L2.head + L2.row * n + L2.row / 2;
+        const ix = x + 30;
+        const iw = bx.w - 60;
+        if (it.team) drawTeam(g, t, it.team, ix, cy, iw, size, logos);
+        else if (it.bye) drawTeam(g, t, it.bye, ix, cy, iw, size, logos);
+        else {
+          const half = (iw - 60) / 2;
+          drawTeam(g, t, it.home, ix, cy, half, size, logos);
+          g.fillStyle = COR.tinta;
+          g.font = `800 ${Math.round(size * 0.55)}px Outfit, sans-serif`;
+          g.textAlign = 'center';
+          g.fillText('x', ix + half + 30, cy + 1);
+          drawTeam(g, t, it.away, ix + half + 60, cy, half, size, logos);
+        }
+      });
+    });
+
+    // Rodapé
+    g.textAlign = 'center';
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = COR.branco;
+    g.font = '700 32px Outfit, "DM Sans", sans-serif';
+    g.fillText((typeof APP_CONFIG !== 'undefined' && APP_CONFIG.appName) || 'Vou de Vôlei Brasil', LARGURA / 2, ALTURA - 90);
+    g.fillStyle = 'rgba(255,255,255,.6)';
+    g.font = '400 22px "DM Sans", sans-serif';
+    g.fillText(RIGHTS + '. Todos os direitos reservados.', LARGURA / 2, ALTURA - 50);
+
+    return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'));
+  }
+
+  function fileName(t) {
+    const slug = String(t.name || 'evento').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+    return 'sorteio-' + (slug || 'evento') + '.png';
+  }
+
+  async function imageFile() {
+    if (state.file) return state.file;
+    const blob = await buildImage(state.t, state.p);
+    if (!blob) throw new Error('Não foi possível gerar a imagem.');
+    state.file = typeof File === 'function' ? new File([blob], fileName(state.t), { type: 'image/png' }) : blob;
+    return state.file;
+  }
+
+  async function shareImage() {
+    try {
+      setStatus('Preparando a imagem...');
+      const file = await imageFile();
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Sorteio: ' + (state.t.name || '') });
+        setStatus('Escolha Instagram e depois Story ou Feed.');
+      } else {
+        download(file);
+        setStatus('Este aparelho não abre o menu de compartilhar. A imagem foi baixada: poste pelo Instagram.');
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') { setStatus('Sorteio concluído.'); return; }
+      setStatus('Não foi possível compartilhar. Toque em Baixar imagem.');
+    }
+  }
+
+  function download(file) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = file.name || 'sorteio.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+
+  async function downloadImage() {
+    try {
+      setStatus('Preparando a imagem...');
+      download(await imageFile());
+      setStatus('Imagem salva. No Instagram, toque em + e escolha a imagem.');
+    } catch (err) { setStatus('Não foi possível gerar a imagem.'); }
+  }
+
+  // ------------------------------------------------------------------ tela cheia e tela acesa
+
+  function enterFullscreen() {
+    const el = document.documentElement;
+    try { if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {}); } catch (err) { /* nem todo aparelho deixa */ }
+    try {
+      if (navigator.wakeLock && navigator.wakeLock.request) navigator.wakeLock.request('screen').then((l) => { if (state) state.wake = l; }).catch(() => {});
+    } catch (err) { /* tela acesa é só um conforto */ }
+  }
+
+  function leaveFullscreen() {
+    try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (err) { /* ok */ }
+    try { if (state && state.wake) state.wake.release(); } catch (err) { /* ok */ }
+  }
+
+  // ------------------------------------------------------------------ abrir e fechar
+
+  function onClick(e) {
+    const b = e.target.closest('[data-ds]');
+    if (!b || !state) return;
+    e.preventDefault();
+    const what = b.getAttribute('data-ds');
+    if (what === 'start') start();
+    else if (what === 'skip') finish();
+    else if (what === 'replay') replay();
+    else if (what === 'share') shareImage();
+    else if (what === 'download') downloadImage();
+    else if (what === 'close') close();
+  }
+
+  function onKey(e) { if (e.key === 'Escape') close(); }
+
+  function open(t, options) {
+    close();
+    const o = options || {};
+    const root = document.createElement('div');
+    root.className = 'ds';
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-modal', 'true');
+    root.setAttribute('aria-label', 'Sorteio para o Instagram');
+    state = { t, root, onStart: o.onStart || null, onClose: o.onClose || null, p: o.onStart ? null : plan(t), phase: 'pronto', shown: 0, timers: [], file: null, drawn: false };
+    document.body.appendChild(root);
+    state.prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    render();
+    root.addEventListener('click', onClick);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('hashchange', close);
+    const first = root.querySelector('[data-ds="start"]');
+    if (first) first.focus();
+    return root;
+  }
+
+  function close() {
+    if (!state) return;
+    const s = state;
+    clearTimers();
+    leaveFullscreen();
+    s.root.removeEventListener('click', onClick);
+    document.removeEventListener('keydown', onKey);
+    window.removeEventListener('hashchange', close);
+    s.root.remove();
+    document.body.style.overflow = s.prevOverflow || '';
+    state = null;
+    if (s.onClose) s.onClose(s.drawn);
+  }
+
+  return Object.freeze({ open, close, plan, layout, buildImage, fileName, PASSO, PAUSA_BLOCO, LARGURA, ALTURA, isOpen: () => !!state, _state: () => state });
+})();

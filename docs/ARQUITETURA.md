@@ -33,6 +33,7 @@ Cada arquivo expõe um único módulo global. A ordem importa, porque cada módu
 | `js/ui/views-site.js` | `SiteViews` | Início (com o carrossel de próximos eventos e eventos realizados), preços, entrar e cadastro (com CPF/CNPJ), painel do organizador, ranking, ficha do atleta, administração e privacidade. |
 | `js/ui/views-tournament.js` | `TournamentViews` | Criar e gerenciar torneio (equipes e comissão técnica, sorteio, jogos, tabela, chave, atletas, destaques, cobrança). Três visões do mesmo torneio: organizador (`#/t/`), ADM (`#/adm/t/`, vê tudo e não edita) e público (`#/p/`, só o resultado depois que acaba). |
 | `js/carousel.js` | `Carousel` | Carrossel único (eventos da página inicial e fotos do mural): rolagem nativa com encaixe, um cartão a cada 3 s, deslize suave de 0,9 s, pausa com o mouse em cima e 6 s depois de um toque. |
+| `js/drawshow.js` | `DrawShow` | Sorteio para o Instagram: tela cheia em pé (9:16) que revela as equipes uma a uma, gera a imagem 1080×1920 do resultado (canvas) e a manda pelo menu de compartilhar do aparelho. A regra de incluir equipe depois do sorteio fica em `TournamentEngine.addTeamsToDraw`. |
 | `js/ui/views-media.js` | `MediaViews` | Fotos e vídeos do evento, árbitros, mural e carrossel. |
 | `js/ui/views-registration.js` | `RegViews` | Inscrição das equipes pelo app (recurso escondido que a administração liga). |
 | `js/ui/views-certificates.js` | `CertViews` | Aba Certificados (organizador e ADM) e aba Meu certificado (página pública). |

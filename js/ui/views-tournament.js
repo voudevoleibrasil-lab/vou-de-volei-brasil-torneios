@@ -730,7 +730,9 @@ const TournamentViews = (() => {
         ${actions}
       </div>
       ${!ctx.readOnly && outOfAge(t).length ? `<p class="mb-4 text-xs rounded-xl bg-red-50 border border-red-200 text-navy-800 px-4 py-3"><b>⚠ Atletas fora da idade da categoria ${esc(SportsRules.categoryOf(t).ageGroup)}:</b> ${outOfAge(t).map((p) => esc(p.name + ' (' + p.teamName + ')')).join(', ')}. Confira as datas de nascimento ou o regulamento.</p>` : ''}
-      ${locked && !ctx.readOnly ? '<p class="mb-4 text-xs rounded-xl bg-sun-100 text-navy-800 px-4 py-3">O sorteio já foi feito. Você pode editar nomes e atletas à vontade; para incluir ou tirar equipes, refaça o sorteio na aba Jogos.</p>' : ''}
+      ${locked && !ctx.readOnly ? `<p class="mb-4 text-sm rounded-xl bg-sun-100 text-navy-800 px-4 py-3 text-left">${E.drawStarted(t)
+    ? 'Os jogos já começaram. Nomes, logos e atletas continuam editáveis; para incluir ou tirar equipes, só refazendo o sorteio na aba Jogos.'
+    : 'O sorteio já foi feito. Nomes, logos e atletas continuam editáveis. Chegou equipe nova? Cadastre aqui e toque em <b>Incluir equipe no sorteio</b> na aba Jogos.'}</p>` : ''}
       ${list.length ? `<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">${list.map((tm) => `
         <div class="card p-4 ${ctx.readOnly ? '' : 'card-hover cursor-pointer'}" ${ctx.readOnly ? '' : `data-action="editTeam" data-arg="${esc(tm.id)}"`}>
           <div class="flex items-center justify-between gap-2">${UI.teamBadge(t, tm.id)}${tm.seed ? '<span title="Cabeça de chave">⭐</span>' : ''}</div>
@@ -769,7 +771,7 @@ const TournamentViews = (() => {
         <button type="button" class="btn-xs mt-2" data-action="addStaffRow">+ Comissão técnica</button>
         ${roleList('staff-roles', TournamentCertificate.STAFF_ROLES)}`}
         <div class="pt-4 flex flex-wrap gap-2 justify-between">
-          ${teamId && !(t.matches || []).length ? '<button type="button" class="btn-ghost text-red-600" data-action="removeTeam" data-arg="' + esc(tm.id) + '">Remover</button>' : '<span></span>'}
+          ${teamId && (!(t.matches || []).length || E.teamsOutsideDraw(t).some((x) => x.id === teamId)) ? '<button type="button" class="btn-ghost text-red-600" data-action="removeTeam" data-arg="' + esc(tm.id) + '">Remover</button>' : '<span></span>'}
           <button class="btn-primary">Salvar</button>
         </div>
       </form>`);
@@ -831,7 +833,7 @@ const TournamentViews = (() => {
     const d = UI.formData(formEl);
     if (!d.name) { UI.toast('Dê um nome.', 'error'); return; }
     const id = formEl.dataset.id;
-    if (!id && (t.matches || []).length) { UI.toast('O sorteio já foi feito. Refaça o sorteio para incluir mais participantes.', 'error'); return; }
+    if (!id && E.drawStarted(t)) { UI.toast('Algum jogo já começou. Para incluir mais participantes, refaça o sorteio na aba Jogos.', 'error'); return; }
     const tm = id ? t.teams.find((x) => x.id === id) : { id: E.uid('tm'), players: [] };
     tm.name = d.name;
     tm.shortName = (d.shortName || '').toUpperCase();
@@ -873,6 +875,7 @@ const TournamentViews = (() => {
     }
     commit(t);
     UI.closeModal();
+    if (!id && (t.matches || []).length) UI.toast('Equipe salva. Para pô-la na tabela, toque em Incluir equipe no sorteio, na aba Jogos.', 'ok');
     refresh();
     const age = SportsRules.categoryOf(t).ageGroup;
     const out = outOfAge(t).filter((p) => players.some((x) => x.id === p.id));
@@ -901,7 +904,7 @@ const TournamentViews = (() => {
 
   function saveBulkTeams(formEl) {
     const t = ctx.t;
-    if ((t.matches || []).length) { UI.toast('O sorteio já foi feito. Refaça o sorteio para incluir mais participantes.', 'error'); return; }
+    if (E.drawStarted(t)) { UI.toast('Algum jogo já começou. Para incluir mais participantes, refaça o sorteio na aba Jogos.', 'error'); return; }
     const s = UI.sportOf(t);
     const lines = String(UI.formData(formEl).lines || '').split('\n').map((l) => l.trim()).filter(Boolean);
     lines.forEach((line) => {
@@ -919,7 +922,7 @@ const TournamentViews = (() => {
     if (t.status === 'rascunho') t.status = 'inscricoes';
     commit(t);
     UI.closeModal();
-    UI.toast(lines.length + ' adicionada(s).', 'ok');
+    UI.toast(lines.length + ' adicionada(s).' + ((t.matches || []).length ? ' Na aba Jogos, toque em Incluir equipe no sorteio.' : ''), 'ok');
     refresh();
   }
 
@@ -942,8 +945,10 @@ const TournamentViews = (() => {
         <p class="mt-1 text-sm text-ink-500">${st.seeding === 'cabecas' ? 'Cabeças de chave (⭐) ficam em grupos diferentes e do lado oposto da chave.' : 'Sorteio totalmente aleatório.'}</p>
         <div class="mt-6 flex flex-wrap gap-2 justify-center">
           <button class="btn-primary btn-lg" data-action="draw" ${n < 2 ? 'disabled' : ''}>Gerar sorteio</button>
+          <button class="btn-outline btn-lg" data-action="drawShow" ${n < 2 ? 'disabled' : ''}>🎬 Sorteio para o Instagram</button>
           <a href="#/editar/${esc(t.id)}" class="btn-outline btn-lg">Mudar formato</a>
         </div>
+        <p class="mt-3 text-sm text-ink-500">🎬 <b>Sorteio para o Instagram</b>: abre a tela em pé, no formato do Story. Ligue a gravação de tela do celular e toque em <b>Começar sorteio</b>: as equipes aparecem uma de cada vez. No fim, o botão <b>Mandar imagem</b> abre o Instagram com o resultado.</p>
         ${n < 2 ? '<p class="mt-3 text-sm text-red-600">Cadastre pelo menos 2 participantes.</p>' : ''}
       </div>`;
     }
@@ -956,7 +961,8 @@ const TournamentViews = (() => {
     });
     const keys = Object.keys(rounds).sort();
     return `
-      ${ctx.readOnly ? '' : `<div class="flex flex-wrap items-center justify-between gap-3 mb-4"><p class="text-sm text-ink-500">Toque em um jogo para marcar ao vivo, lançar o placar ou mudar a agenda.</p><button class="btn-outline" data-action="redraw">Refazer sorteio</button></div>`}
+      ${ctx.readOnly ? '' : newTeamsNote(t)}
+      ${ctx.readOnly ? '' : `<div class="flex flex-wrap items-center justify-between gap-3 mb-4"><p class="text-sm text-ink-500">Toque em um jogo para marcar ao vivo, lançar o placar ou mudar a agenda.</p><div class="flex flex-wrap gap-2"><button class="btn-outline" data-action="drawShow">🎬 Mostrar no Instagram</button><button class="btn-outline" data-action="redraw">Refazer sorteio</button></div></div>`}
       ${ctx.mode === 'public' && matches.some(LiveScore.isLive) ? liveNote() : ''}
       ${groupsHtml}
       <div class="space-y-6">${keys.map((k) => {
@@ -1013,6 +1019,46 @@ const TournamentViews = (() => {
     revealDraw(t);
   }
 
+  // Aviso na aba Jogos quando há equipes cadastradas depois do sorteio.
+  function newTeamsNote(t) {
+    const fora = E.teamsOutsideDraw(t);
+    if (!fora.length) return '';
+    const nomes = fora.map((tm) => esc(tm.name)).join(', ');
+    const started = E.drawStarted(t);
+    const onde = t.format === 'grupos' ? 'Cada equipe nova entra no grupo com menos equipes; os outros grupos não mudam.'
+      : t.format === 'liga' ? 'A tabela de rodadas é montada de novo com a equipe nova.'
+        : 'A equipe nova entra numa vaga de folga da 1ª fase.';
+    return `<div class="rounded-2xl p-4 sm:p-5 mb-5 border-2 border-sun-300 bg-sun-100 shadow-sm" data-new-teams>
+      <p class="font-display font-bold text-navy-800">${fora.length === 1 ? '1 equipe ainda fora do sorteio' : fora.length + ' equipes ainda fora do sorteio'}</p>
+      <p class="mt-1 text-sm text-ink-700 text-left">${nomes}</p>
+      ${started
+    ? '<p class="mt-2 text-sm text-ink-600 text-left">Algum jogo já começou. Para incluir agora, só com <b>Refazer sorteio</b>, que apaga placares e estatísticas.</p>'
+    : `<p class="mt-2 text-sm text-ink-600 text-left">${onde}</p>
+      <button class="btn-primary btn-lg mt-3 w-full sm:w-auto" data-action="includeTeams">➕ Incluir equipe no sorteio</button>`}
+    </div>`;
+  }
+
+  function includeTeams() {
+    const t = ctx.t;
+    const fora = E.teamsOutsideDraw(t);
+    if (!fora.length) { UI.toast('Todas as equipes já estão no sorteio.'); return; }
+    const msg = t.format === 'grupos'
+      ? `Incluir ${fora.length === 1 ? fora[0].name : fora.length + ' equipes'} no sorteio? Cada uma vai para o grupo com menos equipes. Os jogos desse grupo e o mata-mata são montados de novo; os outros grupos ficam como estão.`
+      : t.format === 'liga'
+        ? `Incluir ${fora.length === 1 ? fora[0].name : fora.length + ' equipes'} na liga? As rodadas são montadas de novo e as datas e quadras já marcadas precisam ser revistas.`
+        : `Incluir ${fora.length === 1 ? fora[0].name : fora.length + ' equipes'} na chave? Cada uma ocupa uma vaga de folga da 1ª fase, sorteada.`;
+    UI.confirmBox(msg, () => {
+      let added;
+      try { added = E.addTeamsToDraw(t); } catch (err) { UI.toast(err.message, 'error'); return; }
+      commit(t);
+      refresh();
+      const lista = added.map((a) => `<li class="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3 reveal">${UI.teamBadge(t, a.team.id)}<span class="text-sm font-semibold text-green-700">${esc(a.place)}</span></li>`).join('');
+      UI.modal('Equipe incluída no sorteio', `<ul class="space-y-2">${lista}</ul>
+        <button class="btn-primary mt-5 w-full" data-action="closeModal">Ver a tabela</button>
+        <button class="btn-outline mt-2 w-full" data-action="drawShow">🎬 Mostrar no formato do Instagram</button>`, { noFocus: true });
+    }, 'Incluir no sorteio');
+  }
+
   function redraw() {
     const t = ctx.t;
     const played = (t.matches || []).filter((m) => m.status === 'encerrado' || LiveScore.isLive(m)).length;
@@ -1023,11 +1069,32 @@ const TournamentViews = (() => {
     }, 'Refazer sorteio');
   }
 
+  /*
+   * Sorteio para o Instagram (js/drawshow.js).
+   * Sem sorteio feito: o sorteio só acontece quando a pessoa toca em "Começar sorteio" na tela em pé,
+   * para dar tempo de ligar a gravação de tela. Com sorteio feito: só mostra de novo, sem mudar nada.
+   */
+  function drawShow() {
+    const t = ctx.t;
+    UI.closeModal();
+    if ((t.matches || []).length) { DrawShow.open(t); return; }
+    if ((t.teams || []).length < 2) { UI.toast('Cadastre pelo menos 2 participantes.', 'error'); return; }
+    DrawShow.open(t, {
+      onStart: () => {
+        E.generate(t);
+        if (t.status === 'rascunho') t.status = 'inscricoes';
+        commit(t);
+        return t;
+      },
+      onClose: (drawn) => { if (drawn) refresh(); }
+    });
+  }
+
   function revealDraw(t) {
     const body = (t.groups || []).length
       ? `<div class="grid sm:grid-cols-2 gap-3">${t.groups.map((g, gi) => `<div class="rounded-2xl bg-slate-50 p-4 reveal" style="animation-delay:${gi * 160}ms"><p class="eyebrow">${esc(g.name)}</p><ul class="mt-2 space-y-1.5 text-sm">${g.teamIds.map((id) => `<li>${UI.teamBadge(t, id)}</li>`).join('')}</ul></div>`).join('')}</div>`
       : `<div class="space-y-2">${(t.matches || []).filter((m) => m.round === Math.min.apply(null, t.matches.map((x) => x.round))).map((m, i) => `<div class="rounded-xl bg-slate-50 px-4 py-3 text-sm reveal flex items-center justify-between gap-2" style="animation-delay:${i * 120}ms">${m.status === 'bye' ? UI.teamBadge(t, m.byeWinner) + '<span class="text-ink-400">folga</span>' : UI.teamBadge(t, m.home) + '<span class="text-ink-400 font-bold">x</span>' + UI.teamBadge(t, m.away)}</div>`).join('')}</div>`;
-    UI.modal('Resultado do sorteio', body + '<button class="btn-primary mt-5 w-full" data-action="closeModal">Ver a tabela</button>', { noFocus: true });
+    UI.modal('Resultado do sorteio', body + '<button class="btn-primary mt-5 w-full" data-action="closeModal">Ver a tabela</button><button class="btn-outline mt-2 w-full" data-action="drawShow">🎬 Mostrar no formato do Instagram</button>', { noFocus: true });
   }
 
   // ------------------------------------------------------------------ jogo: placar, agenda e estatísticas
@@ -1582,7 +1649,7 @@ const TournamentViews = (() => {
 
   return {
     form, sportChanged, setPreset, customPointsToggle, regToggle, pickFile, clearFile, openFile, fileSlot, parseItem, submitForm, show, refresh, teamModal, addPlayerRow, saveTeam, removeTeam, bulkTeamsModal, saveBulkTeams,
-    addStaffRow, draw, redraw, openMatch, openLive, saveMatch, clearMatch, playerCard, copyFeePix, share, togglePublic, makePublic, flyerHero, eventTypeChanged, refereeToggle, deleteTournament, commit, reportPdf, reportShare, flyerPdf, flyerShare,
+    addStaffRow, draw, redraw, drawShow, includeTeams, openMatch, openLive, saveMatch, clearMatch, playerCard, copyFeePix, share, togglePublic, makePublic, flyerHero, eventTypeChanged, refereeToggle, deleteTournament, commit, reportPdf, reportShare, flyerPdf, flyerShare,
     context: () => ctx
   };
 })();

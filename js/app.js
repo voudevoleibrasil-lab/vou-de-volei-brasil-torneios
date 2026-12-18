@@ -115,6 +115,8 @@
     bulkTeams: () => TournamentViews.bulkTeamsModal(),
     draw: () => TournamentViews.draw(),
     redraw: () => TournamentViews.redraw(),
+    drawShow: () => TournamentViews.drawShow(),
+    includeTeams: () => TournamentViews.includeTeams(),
     openMatch: (arg) => TournamentViews.openMatch(arg),
     openLive: (arg) => TournamentViews.openLive(arg),
     liveStart: () => LiveViews.start(),
