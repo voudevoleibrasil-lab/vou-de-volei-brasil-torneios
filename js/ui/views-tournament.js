@@ -964,6 +964,7 @@ const TournamentViews = (() => {
       ${ctx.readOnly ? '' : newTeamsNote(t)}
       ${ctx.readOnly ? '' : `<div class="flex flex-wrap items-center justify-between gap-3 mb-4"><p class="text-sm text-ink-500">Toque em um jogo para marcar ao vivo, lançar o placar ou mudar a agenda.</p><div class="flex flex-wrap gap-2"><button class="btn-outline" data-action="drawShow">🎬 Mostrar no Instagram</button><button class="btn-outline" data-action="redraw">Refazer sorteio</button></div></div>`}
       ${ctx.mode === 'public' && matches.some(LiveScore.isLive) ? liveNote() : ''}
+      ${scheduleBar(t)}
       ${groupsHtml}
       <div class="space-y-6">${keys.map((k) => {
         const list = rounds[k].list.filter((m) => m.status !== 'bye' || ctx.readOnly === false);
@@ -1560,6 +1561,61 @@ const TournamentViews = (() => {
     }
   }
 
+  // ------------------------------------------------------------------ tabela de jogos em PDF (todos podem baixar)
+
+  // Faixa no alto da aba Jogos: data da última atualização e o botão de compartilhar a tabela.
+  function scheduleBar(t) {
+    if (!(t.matches || []).length || typeof TournamentReport === 'undefined') return '';
+    const when = TournamentReport.fmtStamp(E.tableUpdatedAt(t));
+    return `<div class="rounded-2xl border border-brand-100 bg-brand-50 p-4 mb-5 flex flex-col sm:flex-row sm:items-center gap-3" data-schedule-bar>
+      <div class="flex-1 min-w-0">
+        <p class="font-display font-bold text-navy-800">📄 Tabela de jogos</p>
+        <p class="text-sm text-ink-600">${when ? `Atualizada em <b>${esc(when)}</b>.` : ''} ${ctx.readOnly ? 'Baixe ou envie para a sua equipe.' : 'Compartilhe com as equipes sempre que mudar algo.'}</p>
+      </div>
+      <button class="btn-primary btn-lg w-full sm:w-auto" data-action="schedulePdf">📤 Compartilhar tabela (PDF)</button>
+    </div>`;
+  }
+
+  let lastSchedule = null; // { url, file, name }
+
+  async function schedulePdf() {
+    const t = ctx.t;
+    UI.modal('Tabela de jogos', '<p class="text-sm text-ink-600" id="schedule-status">Montando a tabela de jogos em PDF...</p>', { noFocus: true });
+    try {
+      const { doc, model } = await TournamentReport.createSchedulePdf(t);
+      const blob = doc.output('blob');
+      if (lastSchedule) URL.revokeObjectURL(lastSchedule.url);
+      const file = typeof File === 'function' ? new File([blob], model.fileName, { type: 'application/pdf' }) : null;
+      lastSchedule = { url: URL.createObjectURL(blob), file, name: model.fileName };
+      const canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+      const link = location.origin + location.pathname + '#/p/' + t.id + '/jogos';
+      const msg = `${t.name}: tabela de jogos atualizada em ${model.updatedAt || model.generatedAt}. Acompanhe os jogos e baixe a versão mais nova: ${link}`;
+      UI.modal('Tabela de jogos', `
+        <div class="rounded-2xl bg-sun-100 border border-sun-300 px-4 py-3 text-sm text-navy-800"><b>Tabela atualizada em ${esc(model.updatedAt || model.generatedAt)}</b>
+          <span class="block text-xs text-ink-600">${model.progress.done} de ${model.progress.total} jogos encerrados · ${esc(model.fileName)}</span></div>
+        <div class="mt-4 grid gap-2">
+          ${canShare ? '<button class="btn-primary btn-lg w-full" data-action="scheduleShare">📤 Compartilhar PDF (WhatsApp, e-mail...)</button>' : ''}
+          <a class="${canShare ? 'btn-outline' : 'btn-primary btn-lg'} w-full" href="${esc(lastSchedule.url)}" download="${esc(model.fileName)}">⬇️ Baixar PDF</a>
+          <a class="btn-outline w-full" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">Enviar o link no WhatsApp</a>
+        </div>
+        <p class="mt-3 text-xs text-ink-500">O PDF mostra a tabela deste momento. O link abre a página do evento, que está sempre com a tabela mais nova.</p>`, { noFocus: true });
+    } catch (err) {
+      const box = document.getElementById('schedule-status');
+      if (box) { box.className = 'text-sm text-red-600'; box.textContent = err.message || 'Não deu para gerar a tabela.'; }
+      else UI.toast(err.message || 'Não deu para gerar a tabela.', 'error');
+    }
+  }
+
+  async function scheduleShare() {
+    if (!lastSchedule || !lastSchedule.file) return;
+    try {
+      await navigator.share({ files: [lastSchedule.file], title: lastSchedule.name });
+      UI.closeModal();
+    } catch (err) {
+      if (err && err.name !== 'AbortError') UI.toast('Não deu para compartilhar. Use Baixar PDF.', 'error');
+    }
+  }
+
   // ------------------------------------------------------------------ relatório em PDF
 
   // Só o organizador e a administração, a qualquer momento depois do sorteio (antes do fim sai como parcial).
@@ -1649,7 +1705,7 @@ const TournamentViews = (() => {
 
   return {
     form, sportChanged, setPreset, customPointsToggle, regToggle, pickFile, clearFile, openFile, fileSlot, parseItem, submitForm, show, refresh, teamModal, addPlayerRow, saveTeam, removeTeam, bulkTeamsModal, saveBulkTeams,
-    addStaffRow, draw, redraw, drawShow, includeTeams, openMatch, openLive, saveMatch, clearMatch, playerCard, copyFeePix, share, togglePublic, makePublic, flyerHero, eventTypeChanged, refereeToggle, deleteTournament, commit, reportPdf, reportShare, flyerPdf, flyerShare,
+    addStaffRow, draw, redraw, drawShow, includeTeams, openMatch, openLive, saveMatch, clearMatch, playerCard, copyFeePix, share, togglePublic, makePublic, flyerHero, eventTypeChanged, refereeToggle, deleteTournament, commit, reportPdf, reportShare, schedulePdf, scheduleShare, flyerPdf, flyerShare,
     context: () => ctx
   };
 })();

@@ -712,7 +712,15 @@ const SiteViews = (() => {
 
   async function ranking(view, query) {
     const params = new URLSearchParams(query || '');
-    const sportId = params.get('esporte') || 'futebol';
+    let all = null;
+    let sportId = params.get('esporte') || '';
+    if (!sportId) {
+      // Sem escolha, abre no esporte que tem mais eventos com jogos (Futebol só se não houver nenhum).
+      all = await Store.allForRanking();
+      const count = {};
+      all.filter((t) => (t.matches || []).length).forEach((t) => { count[t.sport] = (count[t.sport] || 0) + 1; });
+      sportId = Object.values(SportsRules.SPORTS).map((s) => s.id).filter((id) => count[id]).sort((a, b) => count[b] - count[a])[0] || 'futebol';
+    }
     const gender = params.get('naipe') || '';
     const ageGroup = params.get('idade') || '';
     const inCategory = (t) => { const c = SportsRules.categoryOf(t); return (!gender || c.gender === gender) && (!ageGroup || c.ageGroup === ageGroup); };
@@ -725,7 +733,7 @@ const SiteViews = (() => {
         <button class="btn-primary">Filtrar</button>
       </form>
       <div id="ranking-body" class="mt-6">Carregando...</div>`);
-    const tournaments = (await Store.allForRanking()).filter((t) => (t.matches || []).length && inCategory(t));
+    const tournaments = (all || await Store.allForRanking()).filter((t) => (t.matches || []).length && inCategory(t));
     const teams = TournamentEngine.teamRanking(tournaments, sportId, '');
     const sport = UI.sport(sportId);
     // Atletas: soma por cadastro de atleta (ou pelo nome, quando não há cadastro).

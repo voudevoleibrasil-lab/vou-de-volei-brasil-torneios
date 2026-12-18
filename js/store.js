@@ -48,12 +48,26 @@ const Store = (() => {
     return Object.values(state.tournaments).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
   }
 
+  // Guarda a data e a hora em que a tabela de jogos mudou (sorteio, placar, agenda), para o PDF e a página pública.
+  function stampTable(t, previous) {
+    const E = typeof TournamentEngine !== 'undefined' ? TournamentEngine : null;
+    if (!E || !E.tableSignature) return;
+    const sig = E.tableSignature(t);
+    if (sig === (t.tableSig || '')) return;
+    // Evento que já existia antes desta versão: a tabela é de quando ele foi gravado da última vez.
+    const old = t.tableSig === undefined && previous && (!t.drawnAt || t.drawnAt <= previous);
+    t.tableUpdatedAt = sig ? (old ? previous : t.updatedAt) : '';
+    t.tableSig = sig;
+  }
+
   function get(id) {
     return state.tournaments[id] || null;
   }
 
   function save(t, options) {
+    const previous = t.updatedAt;
     t.updatedAt = new Date().toISOString();
+    stampTable(t, previous);
     // Conta sem uso grátis (CPF/CNPJ que já tinha cadastro): o servidor confere de novo ao salvar.
     const org = state.session && state.session.organizer;
     if (isRemote() && org && org.semGratis) t.noFree = true;

@@ -30,13 +30,13 @@ const CertViews = (() => {
       if (!list.length) return '';
       return `<details class="card p-4" ${t.teams.length <= 2 ? 'open' : ''}>
         <summary class="flex items-center justify-between gap-3 cursor-pointer"><span class="min-w-0">${UI.teamBadge(t, tm.id)}</span><span class="text-xs text-ink-500 shrink-0">${list.length} pessoa(s)</span></summary>
-        <div class="mt-3"><button class="btn-xs" data-action="certGroup" data-arg="team:${esc(tm.id)}">Gerar todos da ${esc(label.toLowerCase())} (um PDF)</button></div>
+        <div class="mt-3"><button class="btn-xs" data-action="certGroup" data-arg="team:${esc(tm.id)}">Gerar todos ${SportsRules.teamArticles(label).do} ${esc(label.toLowerCase())} (um PDF)</button></div>
         <ul class="mt-2">${list.map(row).join('')}</ul></details>`;
     }).join('');
     const refs = people.filter((p) => p.kind === 'arbitragem');
     const best = Cert().bestAthletes(t);
     const bestRow = (p) => `<li class="flex items-center justify-between gap-3 py-2 border-b border-slate-100 last:border-0">
-        <span class="min-w-0"><b class="text-navy-800">${esc(p.award.icon || '⭐')} ${esc(p.name)}</b><span class="block text-xs text-ink-500">${esc(p.award.label)}${p.teamName ? ' · ' + esc(p.teamName) : ''} · ${esc(String(p.award.value).replace('.', ','))} ${esc(p.award.unit.toLowerCase())}</span></span>
+        <span class="min-w-0"><b class="text-navy-800">${esc(p.award.icon || '⭐')} ${esc(p.name)}</b><span class="block text-xs text-ink-500">${esc(p.award.label)}${p.teamName ? ' · ' + esc(p.teamName) : ''} · ${esc(String(p.award.value).replace('.', ','))} ${esc(SportsRules.softLower(p.award.unit))}</span></span>
         <button class="btn-xs shrink-0" data-action="certOne" data-arg="${esc(p.key)}">Gerar</button></li>`;
     const bestCard = `<div class="card p-4 mb-4 border-sun-200">
         <div class="flex flex-wrap items-center justify-between gap-3">

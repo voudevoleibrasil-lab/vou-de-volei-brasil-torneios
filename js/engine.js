@@ -689,7 +689,7 @@
     const sport = sportOf(t);
     const out = [];
     const mvp = leaders(t, 'mvps', 3);
-    out.push({ id: 'mvp', label: sport.mvpAward || 'Craque do campeonato', icon: '⭐', unit: 'vez(es) ' + Rules.mvpLabel(sport).toLowerCase(), winners: mvp });
+    out.push({ id: 'mvp', label: sport.mvpAward || 'Craque do campeonato', icon: '⭐', unit: 'vez(es) ' + Rules.softLower(Rules.mvpLabel(sport)), winners: mvp });
     const best = leaders(t, 'index', 3);
     out.push({ id: 'indice', label: 'Melhor desempenho geral', icon: '📈', unit: 'pontos de desempenho', winners: best });
     sport.awards.forEach((a) => {
@@ -906,8 +906,31 @@
     return bySport;
   }
 
+  // ---------------------------------------------------------------- data da última atualização da tabela
+
+  /*
+   * "Impressão digital" da tabela de jogos: grupos, confrontos, placares, situação, data, hora e quadra.
+   * Muda só quando algo que aparece na tabela muda (fotos, atletas e textos não contam).
+   */
+  function tableSignature(t) {
+    if (!(t.matches || []).length) return '';
+    const data = JSON.stringify([
+      (t.groups || []).map((g) => [g.id, g.name, g.teamIds]),
+      (t.matches || []).map((m) => [m.id, m.round, m.home || '', m.away || '', m.byeWinner || '', m.status, m.score || null, !!m.wo, m.date || '', m.time || '', m.court || ''])
+    ]);
+    let h = 5381;
+    for (let i = 0; i < data.length; i++) h = ((h << 5) + h + data.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(36) + '.' + data.length.toString(36);
+  }
+
+  // Quando a tabela mudou pela última vez (ISO). Eventos antigos, sem a marca, usam a última gravação.
+  function tableUpdatedAt(t) {
+    if (!(t.matches || []).length) return '';
+    return t.tableUpdatedAt || t.updatedAt || t.drawnAt || '';
+  }
+
   const api = {
-    uid, shuffle, setRules, drawGroups, roundRobin, bracketOrder, buildKnockout, groupQualifiers, generate, teamsOutsideDraw, drawStarted, addTeamsToDraw,
+    uid, shuffle, setRules, drawGroups, roundRobin, bracketOrder, buildKnockout, groupQualifiers, generate, teamsOutsideDraw, drawStarted, addTeamsToDraw, tableSignature, tableUpdatedAt,
     matchResult, validateSets, standings, groupStandings, leagueStandings, groupsComplete, resolve,
     finalMatch, isFinished, placements, publicSummary, refereeFee, REFEREE_FEE_PAYERS, EVENT_TYPES, eventType, eventPhrase, refereeChoice, startTime, dateRange, allPlayers, playerTotals, leaders, awards, teamHighlights,
     teamRanking, athleteProfile, placementPoints, performanceIndex, withDerived, customPoints, sportOf

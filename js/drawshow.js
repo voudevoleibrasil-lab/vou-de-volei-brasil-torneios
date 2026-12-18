@@ -2,7 +2,8 @@
  * Direitos: © Antero Consultoria e Registro de Marcas. Todos os direitos reservados.
  *
  * Sorteio para o Instagram: tela cheia, em pé (formato do Story, 9:16), que revela o sorteio
- * uma equipe de cada vez, devagar, com a logo e o nome do evento. Feita para gravar a tela do
+ * uma equipe de cada vez, com roleta (os nomes passam rápido e ela "pensa" uns 2 segundos),
+ * com a logo e o nome do evento; no fim, a tela "Sorteio finalizado" mostra as chaves e os confrontos. Feita para gravar a tela do
  * celular e postar no Story ou no Reels, e para mandar a imagem do resultado pelo menu de
  * compartilhar do Android (o Instagram aparece na lista).
  *
@@ -23,6 +24,9 @@ const DrawShow = (() => {
   const PASSO = 2400;        // no modo automático: milissegundos entre uma equipe e a próxima (destaque + "Próximo time...")
   const PAUSA_BLOCO = 900;   // pausa extra ao começar um grupo novo
   const ESPERA_INICIO = 1200; // depois de "Começar", antes da primeira equipe
+  const ROLETA_RAPIDA = 1300;   // roleta: os nomes passam bem rápido
+  const ROLETA_PENSANDO = 2000; // roleta: "pensando", cada vez mais devagar, até parar na equipe sorteada
+  const GIRO = 70;              // milissegundos de cada nome na parte rápida
   const LARGURA = 1080;
   const ALTURA = 1920;
   const COR = Object.freeze({ navy: '#063b74', navyEscuro: '#021a35', verde: '#1fae58', verdeClaro: '#3cc774', sol: '#facc15', branco: '#ffffff', tinta: '#2f3a4a' });
@@ -93,6 +97,40 @@ const DrawShow = (() => {
     });
     const height = boxes.reduce((m, b) => Math.max(m, b.y + b.h), 0);
     return { cols, row, head, pad, boxes, height };
+  }
+
+  /*
+   * Posição das chaves com os confrontos na imagem final: 1 coluna quando cabe com folga
+   * (linhas de pelo menos 56 px), senão 2 colunas. A linha fica entre 44 e 84 px.
+   */
+  function finalLayout(blocks, w, h) {
+    const gap = 26;
+    const head = 60;
+    const pad = 20;
+    const fit = (cols) => {
+      const colW = Math.floor((w - gap * (cols - 1)) / cols);
+      const columns = Array.from({ length: cols }, () => []);
+      blocks.forEach((b, i) => columns[i % cols].push(b));
+      let row = 84;
+      columns.forEach((c) => {
+        const lines = c.reduce((n, b) => n + b.games.length, 0);
+        const free = h - c.length * (head + pad * 2) - Math.max(0, c.length - 1) * gap;
+        if (lines) row = Math.min(row, Math.floor(free / lines));
+      });
+      row = Math.max(44, row);
+      const boxes = [];
+      columns.forEach((c, ci) => {
+        let y = 0;
+        c.forEach((b) => {
+          const bh = head + pad * 2 + b.games.length * row;
+          boxes.push({ block: b, x: ci * (colW + gap), y, w: colW, h: bh });
+          y += bh + gap;
+        });
+      });
+      return { cols, row, head, pad, boxes, height: boxes.reduce((m, b) => Math.max(m, b.y + b.h), 0) };
+    };
+    const one = fit(1);
+    return one.row >= 56 || blocks.length < 2 ? one : fit(2);
   }
 
   // ------------------------------------------------------------------ tela
@@ -255,35 +293,145 @@ const DrawShow = (() => {
     return `<div class="ds-foco-eq"><span class="ds-dot ds-foco-dot" style="${logo ? '' : 'background:' + esc(tm.color || COR.navy)}">${logo || esc(initials(tm))}</span><span class="ds-foco-nome">${esc(tm.name)}</span></div>`;
   }
 
-  function spotlight(st) {
+  const labelOf = (st) => (st.kind === 'team' ? `${st.block.title} · ${st.n}ª equipe` : `${st.block.title} · jogo ${st.n}`);
+  const isGame = (st) => st.kind === 'home' || st.kind === 'away';
+  const MISTERIO = '<div class="ds-foco-x">x</div><div class="ds-foco-eq ds-foco-misterio"><span class="ds-foco-nome">? ? ?</span></div>';
+
+  function showFoco(html) {
     const el = state.root.querySelector('[data-ds-foco]');
-    if (!el) return;
-    let etiqueta = '';
+    if (!el) return null;
+    el.innerHTML = html;
+    el.classList.remove('ds-foco-on');
+    void el.offsetWidth; // reinicia a animação de entrada
+    el.classList.add('ds-foco-on');
+    return el;
+  }
+
+  function spotlight(st) {
     let corpo = '';
     let rodape = '';
     if (st.kind === 'team') {
       const rivals = rivalsSoFar(st);
-      etiqueta = `${st.block.title} · ${st.n}ª equipe`;
       corpo = bigTeam(st.team);
       rodape = rivals.length ? `Vai enfrentar: ${rivals.join(', ')}` : `Abre o ${st.block.title}`;
     } else if (st.kind === 'bye') {
-      etiqueta = `${st.block.title} · jogo ${st.n}`;
       corpo = bigTeam(st.team);
       rodape = 'Passa direto para a próxima fase (folga)';
     } else if (st.kind === 'home') {
-      etiqueta = `${st.block.title} · jogo ${st.n}`;
-      corpo = `${bigTeam(st.team)}<div class="ds-foco-x">x</div><div class="ds-foco-eq ds-foco-misterio"><span class="ds-foco-nome">? ? ?</span></div>`;
+      corpo = bigTeam(st.team) + MISTERIO;
       rodape = 'Quem será o adversário?';
     } else {
-      etiqueta = `${st.block.title} · jogo ${st.n}`;
       corpo = `${bigTeam(st.other)}<div class="ds-foco-x">x</div>${bigTeam(st.team)}`;
       rodape = 'Confronto definido!';
     }
-    el.innerHTML = `<div class="ds-foco-cartao ${st.kind === 'home' || st.kind === 'away' ? 'ds-foco-jogo' : ''}">
-      <p class="ds-foco-etiqueta">${esc(etiqueta)}</p>${corpo}<p class="ds-foco-rodape">${esc(rodape)}</p></div>`;
-    el.classList.remove('ds-foco-on');
-    void el.offsetWidth; // reinicia a animação de entrada
-    el.classList.add('ds-foco-on');
+    showFoco(`<div class="ds-foco-cartao ds-revela ${isGame(st) ? 'ds-foco-jogo' : ''}">
+      <p class="ds-foco-etiqueta">${esc(labelOf(st))}</p>${corpo}<p class="ds-foco-rodape">${esc(rodape)}</p></div>`);
+  }
+
+  // ------------------------------------------------------------------ roleta
+
+  /*
+   * Tempo de cada nome na roleta: bem rápido no começo e, nos ~2 segundos finais ("pensando"),
+   * cada vez mais devagar, até parar. Função pura (fácil de testar).
+   */
+  function rouletteTicks(fast = ROLETA_RAPIDA, slow = ROLETA_PENSANDO) {
+    const ticks = [];
+    for (let s = 0; s < fast; s += GIRO) ticks.push(GIRO);
+    let d = 110;
+    let s = 0;
+    while (s + d <= slow) { ticks.push(Math.round(d)); s += d; d *= 1.32; }
+    if (slow - s > 0) ticks.push(Math.round(slow - s));
+    return ticks;
+  }
+
+  // Equipes que ainda podem sair (desta em diante); se sobrar só uma, a roleta gira com todas.
+  function roulettePool(from) {
+    const ids = [];
+    state.steps.slice(from).forEach((s) => { if (s.team && ids.indexOf(s.team) < 0) ids.push(s.team); });
+    return ids.length > 1 ? ids : (state.t.teams || []).map((x) => x.id);
+  }
+
+  function spinTeam(id) {
+    const tm = teamOf(state.t, id);
+    if (!tm) return '';
+    return `<div class="ds-foco-eq"><span class="ds-dot ds-foco-dot" style="background:${esc(tm.color || COR.navy)}">${esc(initials(tm))}</span><span class="ds-foco-nome">${esc(tm.name)}</span></div>`;
+  }
+
+  /*
+   * Roleta: os nomes das equipes passam bem rápido, depois a roleta "pensa" uns 2 segundos,
+   * cada vez mais devagar, e só então a equipe sorteada aparece (done).
+   */
+  function spin(st, done) {
+    const pool = roulettePool(state.shown - 1);
+    const antes = st.kind === 'away' ? `${bigTeam(st.other)}<div class="ds-foco-x">x</div>` : '';
+    const depois = st.kind === 'home' ? MISTERIO : '';
+    const el = showFoco(`<div class="ds-foco-cartao ds-roleta ${isGame(st) ? 'ds-foco-jogo' : ''}">
+      <p class="ds-foco-etiqueta">${esc(labelOf(st))}</p>${antes}<div class="ds-roleta-janela" data-ds-roleta></div>${depois}
+      <p class="ds-foco-rodape" data-ds-roleta-msg>Sorteando...</p></div>`);
+    if (!el) { done(); return; }
+    const card = el.firstElementChild;
+    const win = el.querySelector('[data-ds-roleta]');
+    const msg = el.querySelector('[data-ds-roleta-msg]');
+    const ticks = rouletteTicks();
+    const fastCount = Math.ceil(ROLETA_RAPIDA / GIRO);
+    let last = null;
+    const tick = (n) => {
+      if (!state) return;
+      if (n >= ticks.length) { done(); return; }
+      let id = pool[Math.floor(Math.random() * pool.length)];
+      if (pool.length > 1) while (id === last) id = pool[Math.floor(Math.random() * pool.length)];
+      last = id;
+      win.innerHTML = spinTeam(id);
+      if (n === fastCount) {
+        card.classList.add('ds-pensando');
+        msg.innerHTML = 'Pensando<span class="ds-pontos" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>';
+      }
+      schedule(() => tick(n + 1), ticks[n]);
+    };
+    tick(0);
+  }
+
+  // ------------------------------------------------------------------ tela final: chaves e confrontos
+
+  /*
+   * Os confrontos de cada chave. Grupos: todos os jogos do grupo (cada par uma vez, na ordem das rodadas).
+   * Liga ou mata-mata: os jogos da primeira rodada (e quem folga).
+   */
+  function confrontos(t, p) {
+    if (p.kind === 'groups') {
+      return (t.groups || []).map((g) => {
+        const seen = {};
+        const games = (t.matches || [])
+          .filter((m) => m.stage === 'grupo' && m.groupId === g.id)
+          .sort((a, b) => a.round - b.round)
+          .filter((m) => {
+            const key = [m.home, m.away].sort().join('|');
+            if (seen[key]) return false;
+            seen[key] = true;
+            return true;
+          })
+          .map((m) => ({ home: m.home, away: m.away }));
+        return { title: g.name, games };
+      });
+    }
+    return p.blocks.map((b) => ({ title: b.title, games: b.items.map((it) => (it.bye ? { bye: it.bye } : { home: it.home, away: it.away })) }));
+  }
+
+  function finalHtml(t, p) {
+    const blocks = confrontos(t, p);
+    const lines = blocks.reduce((n, b) => n + b.games.length + 1.5, 0);
+    const size = lines > 24 ? 'ds-mini' : lines > 12 ? 'ds-menor' : '';
+    const cols = blocks.length > 1 && lines > 28 ? 'ds-2col' : '';
+    const nome = (id) => { const tm = teamOf(t, id); return tm ? esc(tm.name) : 'A definir'; };
+    const linha = (gm) => (gm.bye
+      ? `<li class="ds-conf"><span class="ds-conf-a">${nome(gm.bye)}</span><span class="ds-conf-x ds-conf-folga">folga</span><span class="ds-conf-b"></span></li>`
+      : `<li class="ds-conf"><span class="ds-conf-a">${nome(gm.home)}</span><span class="ds-conf-x">x</span><span class="ds-conf-b">${nome(gm.away)}</span></li>`);
+    return `<div class="ds-final ${size}" data-ds-final>
+      <h3 class="ds-final-titulo">Sorteio finalizado!</h3>
+      <p class="ds-final-sub">Estas são as chaves e os times que vão se confrontar</p>
+      <div class="ds-final-chaves ${cols}">${blocks.map((b) => `
+        <section class="ds-chave"><h4>${esc(b.title)}</h4><ul>${b.games.map(linha).join('')}</ul></section>`).join('')}</div>
+    </div>`;
   }
 
   function hideSpotlight() {
@@ -320,17 +468,19 @@ const DrawShow = (() => {
     state.shown += 1;
     setBusy(true);
     setWaiting(false);
-    spotlight(st);
-    setStatus(st.kind === 'team' ? `${st.block.title} · ${st.n}ª equipe` : `${st.block.title} · jogo ${st.n}`);
-    schedule(() => {
-      hideSpotlight();
-      markStep(st, true);
-      setBusy(false);
-      if (state.shown >= state.steps.length) { schedule(finish, 900); return; }
-      setWaiting(true);
-      const next = state.steps[state.shown];
-      if (state.auto) schedule(revealNext, PASSO - DESTAQUE + (next && next.firstOfBlock ? PAUSA_BLOCO : 0));
-    }, DESTAQUE);
+    setStatus(labelOf(st));
+    spin(st, () => {
+      spotlight(st);
+      schedule(() => {
+        hideSpotlight();
+        markStep(st, true);
+        setBusy(false);
+        if (state.shown >= state.steps.length) { schedule(finish, 900); return; }
+        setWaiting(true);
+        const next = state.steps[state.shown];
+        if (state.auto) schedule(revealNext, PASSO - DESTAQUE + (next && next.firstOfBlock ? PAUSA_BLOCO : 0));
+      }, DESTAQUE);
+    });
   }
 
   // Mensagem entre uma equipe e a próxima.
@@ -355,7 +505,11 @@ const DrawShow = (() => {
     state.steps.forEach((st) => markStep(st, false));
     clearNew();
     state.shown = state.steps.length;
-    setStatus('Sorteio concluído. Boa sorte a todas as equipes!');
+    // Tela final: as chaves com os times que vão se confrontar.
+    const palco = state.root.querySelector('[data-ds-palco]');
+    if (palco) palco.classList.add('ds-fim');
+    state.root.querySelector('.ds-meio').innerHTML = finalHtml(state.t, state.p);
+    setStatus('Boa sorte a todas as equipes!');
     setControls('fim');
   }
 
@@ -364,6 +518,8 @@ const DrawShow = (() => {
     state.busy = false;
     state.steps = buildSteps(state.p);
     hideSpotlight();
+    const palco = state.root.querySelector('[data-ds-palco]');
+    if (palco) palco.classList.remove('ds-fim');
     state.root.querySelector('.ds-meio').innerHTML = listHtml(state.t, state.p);
     setControls('revelando');
     setStatus('Sorteando...');
@@ -450,47 +606,6 @@ const DrawShow = (() => {
     return lines;
   }
 
-  function drawTeam(g, t, id, x, y, maxW, size, logos) {
-    const tm = teamOf(t, id);
-    const r = size * 0.62;
-    const cx = x + r;
-    const cy = y;
-    const img = tm && logos[tm.id];
-    g.save();
-    g.beginPath();
-    g.arc(cx, cy, r, 0, Math.PI * 2);
-    g.closePath();
-    if (img) {
-      g.fillStyle = COR.branco;
-      g.fill();
-      g.clip();
-      g.drawImage(img, cx - r, cy - r, r * 2, r * 2);
-    } else {
-      g.fillStyle = (tm && tm.color) || COR.navy;
-      g.fill();
-      g.fillStyle = COR.branco;
-      g.font = `800 ${Math.round(size * 0.42)}px Outfit, "DM Sans", sans-serif`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText(initials(tm), cx, cy + 1);
-    }
-    g.restore();
-    // Nome: uma linha se couber; senão, duas linhas com letra um pouco menor.
-    const name = tm ? tm.name : 'A definir';
-    const tx = x + r * 2 + 18;
-    const tw = maxW - r * 2 - 18;
-    let fs = Math.round(size * 0.6);
-    g.fillStyle = COR.navy;
-    g.textAlign = 'left';
-    g.textBaseline = 'middle';
-    g.font = `700 ${fs}px Outfit, "DM Sans", sans-serif`;
-    if (g.measureText(name).width <= tw) { g.fillText(name, tx, cy + 1); return; }
-    fs = Math.round(size * 0.48);
-    g.font = `700 ${fs}px Outfit, "DM Sans", sans-serif`;
-    const lines = wrap(g, name, tw, 2);
-    const lh = fs * 1.12;
-    lines.forEach((ln, i) => g.fillText(ln, tx, cy + 1 + (i - (lines.length - 1) / 2) * lh));
-  }
 
   async function buildImage(t, p) {
     const canvas = document.createElement('canvas');
@@ -541,47 +656,59 @@ const DrawShow = (() => {
     g.fillText(fitText(g, subtitle(t), LARGURA - 140), LARGURA / 2, y);
     y += 50;
 
-    // Grupos ou jogos
-    const logos = {};
-    for (const tm of t.teams || []) {
-      if (tm.logo && tm.logo.url && typeof Media !== 'undefined') {
-        const d = await dataOf(Media.imageSrc(tm.logo.url, 160), 160);
-        const img = await loadImage(d);
-        if (img) logos[tm.id] = img;
-      }
-    }
+    // Chamada da tela final
+    g.fillStyle = COR.sol;
+    g.font = '800 44px Outfit, "DM Sans", sans-serif';
+    g.fillText('Sorteio finalizado!', LARGURA / 2, y + 30);
+    g.fillStyle = COR.branco;
+    g.font = '600 30px "DM Sans", sans-serif';
+    g.fillText(fitText(g, 'Estas são as chaves e os times que vão se confrontar', LARGURA - 140), LARGURA / 2, y + 78);
+    y += 110;
+
+    // Chaves com os confrontos
     const top = y + 10;
     const bottom = ALTURA - 150;
     const margin = 70;
-    const L2 = layout(p, LARGURA - margin * 2, bottom - top, 120);
-    const offset = Math.max(0, Math.floor((bottom - top - L2.height) / 2));
-    L2.boxes.forEach((bx) => {
+    const F = finalLayout(confrontos(t, p), LARGURA - margin * 2, bottom - top);
+    const offset = Math.max(0, Math.floor((bottom - top - F.height) / 2));
+    const nome = (id) => (teamOf(t, id) || { name: 'A definir' }).name;
+    F.boxes.forEach((bx) => {
       const x = margin + bx.x;
       const by = top + offset + bx.y;
       g.fillStyle = COR.branco;
       roundRect(g, x, by, bx.w, bx.h, 30);
       g.fill();
       g.fillStyle = COR.verde;
-      g.font = '800 36px Outfit, "DM Sans", sans-serif';
+      g.font = '800 34px Outfit, "DM Sans", sans-serif';
       g.textAlign = 'left';
       g.textBaseline = 'middle';
-      g.fillText(String(bx.block.title || '').toUpperCase(), x + 30, by + L2.pad + L2.head / 2);
-      const size = Math.min(56, L2.row * 0.72);
-      bx.block.items.forEach((it, n) => {
-        const cy = by + L2.pad + L2.head + L2.row * n + L2.row / 2;
-        const ix = x + 30;
-        const iw = bx.w - 60;
-        if (it.team) drawTeam(g, t, it.team, ix, cy, iw, size, logos);
-        else if (it.bye) drawTeam(g, t, it.bye, ix, cy, iw, size, logos);
-        else {
-          const half = (iw - 60) / 2;
-          drawTeam(g, t, it.home, ix, cy, half, size, logos);
-          g.fillStyle = COR.tinta;
-          g.font = `800 ${Math.round(size * 0.55)}px Outfit, sans-serif`;
-          g.textAlign = 'center';
-          g.fillText('x', ix + half + 30, cy + 1);
-          drawTeam(g, t, it.away, ix + half + 60, cy, half, size, logos);
+      g.fillText(String(bx.block.title || '').toUpperCase(), x + 30, by + F.pad + F.head / 2);
+      const mid = x + bx.w / 2;
+      // Letra do tamanho que cabe o nome mais comprido da chave (entre 24 e 38 px), sem cortar.
+      let size = Math.round(Math.min(38, F.row * 0.5));
+      const longest = (sz) => {
+        g.font = `700 ${sz}px Outfit, "DM Sans", sans-serif`;
+        return bx.block.games.reduce((m, gm) => Math.max(m, g.measureText(nome(gm.bye || gm.home)).width, gm.away ? g.measureText(nome(gm.away)).width : 0), 0);
+      };
+      while (size > 24 && longest(size) > bx.w / 2 - 30 - size) size -= 1;
+      const half = bx.w / 2 - 30 - size;
+      bx.block.games.forEach((gm, n) => {
+        const cy = by + F.pad + F.head + F.row * n + F.row / 2;
+        if (n % 2 === 0) {
+          g.fillStyle = '#eef4fb';
+          roundRect(g, x + 16, cy - F.row / 2 + 3, bx.w - 32, F.row - 6, 14);
+          g.fill();
         }
+        g.font = `700 ${size}px Outfit, "DM Sans", sans-serif`;
+        g.fillStyle = COR.navy;
+        g.textAlign = 'right';
+        g.fillText(fitText(g, nome(gm.bye || gm.home), half), mid - size, cy + 1);
+        g.textAlign = 'left';
+        if (!gm.bye) g.fillText(fitText(g, nome(gm.away), half), mid + size, cy + 1);
+        g.textAlign = 'center';
+        g.fillStyle = gm.bye ? '#7b8798' : '#d4a106';
+        g.font = `800 ${Math.round(size * (gm.bye ? 0.7 : 0.9))}px Outfit, sans-serif`;
+        g.fillText(gm.bye ? 'folga' : 'x', mid, cy + 1);
       });
     });
 
@@ -718,5 +845,5 @@ const DrawShow = (() => {
     if (s.onClose) s.onClose(s.drawn);
   }
 
-  return Object.freeze({ open, close, plan, buildSteps, layout, buildImage, fileName, DESTAQUE, PASSO, PAUSA_BLOCO, LARGURA, ALTURA, isOpen: () => !!state, _state: () => state });
+  return Object.freeze({ open, close, plan, buildSteps, layout, finalLayout, confrontos, rouletteTicks, buildImage, fileName, DESTAQUE, PASSO, PAUSA_BLOCO, ROLETA_RAPIDA, ROLETA_PENSANDO, LARGURA, ALTURA, isOpen: () => !!state, _state: () => state });
 })();

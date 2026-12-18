@@ -229,7 +229,7 @@ body { background: #fbfdfc; }
 .ds-tag { margin-top: 3cqw; font: 800 3.2cqw/1 Outfit, sans-serif; letter-spacing: .25em; color: #3cc774; text-transform: uppercase; }
 .ds-titulo { margin-top: 2cqw; font: 800 6.4cqw/1.1 Outfit, sans-serif; color: #fff; text-wrap: balance; }
 .ds-info { margin-top: 1.5cqw; font-size: 3cqw; color: rgba(255, 255, 255, .78); }
-.ds-meio { flex: 1; min-height: 0; padding: 2cqw 5cqw; display: flex; flex-direction: column; justify-content: center; }
+.ds-meio { flex: 1; min-height: 0; padding: 2cqw 5cqw; display: flex; flex-direction: column; justify-content: center; justify-content: safe center; }
 /* Destaque: a equipe sorteada aparece sozinha, grande, antes de ir para o seu lugar na lista. */
 .ds-foco { position: absolute; inset: 0; z-index: 2; display: none; align-items: center; justify-content: center; padding: 6cqw;
   background: radial-gradient(circle at 50% 50%, rgba(6, 59, 116, .55), rgba(2, 26, 53, .88)); pointer-events: none; }
@@ -294,4 +294,41 @@ body { background: #fbfdfc; }
 .ds-pontos i { font-style: normal; display: inline-block; animation: ds-pisca 1.2s infinite both; }
 .ds-pontos i:nth-child(2) { animation-delay: .2s; } .ds-pontos i:nth-child(3) { animation-delay: .4s; }
 @keyframes ds-pisca { 0%, 80%, 100% { opacity: .15; } 40% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .ds-item.ds-on .ds-real, .ds-dado, .ds-foco-cartao, .ds-lado.ds-on > .ds-real { animation: none; } }
+/* Roleta: os nomes passam rápido, depois a roleta "pensa" e para na equipe sorteada. */
+.ds-roleta-janela { margin-top: 3cqw; min-height: 40cqw; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.ds-foco-jogo .ds-roleta-janela { min-height: 26cqw; margin-top: 1cqw; }
+.ds-roleta-janela .ds-foco-eq { margin-top: 0; animation: ds-giro .09s ease-out both; }
+.ds-roleta-janela .ds-foco-nome { color: #0a4d94; }
+@keyframes ds-giro { from { opacity: .35; transform: translateY(-30%); } to { opacity: 1; transform: none; } }
+.ds-roleta.ds-pensando { box-shadow: 0 0 0 1.2cqw #1fae58, 0 6cqw 16cqw -4cqw rgba(0, 0, 0, .7); }
+.ds-roleta.ds-pensando .ds-roleta-janela .ds-foco-eq { animation-duration: .22s; }
+.ds-revela { animation-name: ds-revela; animation-duration: .6s; }
+@keyframes ds-revela { 0% { opacity: .2; transform: scale(.7); } 60% { opacity: 1; transform: scale(1.06); } 100% { transform: none; } }
+/* Tela final: "Sorteio finalizado" com as chaves e os confrontos. */
+.ds-palco.ds-fim .ds-topo { padding-top: 3cqw; }
+.ds-palco.ds-fim .ds-logo { width: 11cqw; height: 11cqw; border-radius: 3cqw; padding: 1cqw; }
+.ds-palco.ds-fim .ds-tag { margin-top: 1.6cqw; }
+.ds-palco.ds-fim .ds-titulo { font-size: 4.6cqw; margin-top: 1.2cqw; }
+.ds-palco.ds-fim .ds-info { display: none; }
+.ds-palco.ds-fim .ds-meio { padding-top: 1cqw; }
+.ds-palco.ds-fim .ds-status { min-height: 6cqw; font-size: 3.4cqw; }
+.ds-final { text-align: center; animation: ds-entra .7s cubic-bezier(.2, .8, .2, 1) both; }
+.ds-final-titulo { font: 800 7.4cqw/1.05 Outfit, sans-serif; color: #facc15; }
+.ds-final-sub { margin-top: 1.4cqw; font: 600 3.4cqw/1.25 'DM Sans', sans-serif; color: #fff; text-wrap: balance; }
+.ds-final-chaves { margin-top: 3cqw; display: grid; gap: 2.4cqw; text-align: left; }
+.ds-final-chaves.ds-2col { grid-template-columns: 1fr 1fr; }
+.ds-chave { background: #fff; color: #063b74; border-radius: 3.5cqw; padding: 2.6cqw 3cqw; box-shadow: 0 2cqw 6cqw -3cqw rgba(0, 0, 0, .5); min-width: 0; }
+.ds-chave h4 { font: 800 3.4cqw/1 Outfit, sans-serif; color: #1fae58; text-transform: uppercase; letter-spacing: .06em; }
+.ds-chave ul { margin-top: 1.6cqw; display: grid; gap: .6cqw; }
+.ds-conf { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 2cqw; padding: .9cqw 1.4cqw; border-radius: 1.6cqw;
+  font: 700 3.5cqw/1.12 Outfit, sans-serif; }
+.ds-conf:nth-child(odd) { background: #eef4fb; }
+.ds-conf-a, .ds-conf-b { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: break-word; }
+.ds-conf-a { text-align: right; }
+.ds-conf-x { font-weight: 800; color: #d4a106; }
+.ds-conf-folga { font-size: .75em; color: #7b8798; }
+.ds-menor .ds-conf { font-size: 3cqw; padding: .6cqw 1.2cqw; } .ds-menor .ds-chave h4 { font-size: 3cqw; }
+.ds-mini .ds-conf { font-size: 2.5cqw; padding: .4cqw 1cqw; } .ds-mini .ds-chave { padding: 2cqw 2.4cqw; } .ds-mini .ds-chave h4 { font-size: 2.7cqw; }
+.ds-2col .ds-conf { font-size: 2.6cqw; gap: 1.2cqw; }
+.ds-mini .ds-final-titulo, .ds-menor .ds-final-titulo { font-size: 6cqw; }
+@media (prefers-reduced-motion: reduce) { .ds-item.ds-on .ds-real, .ds-dado, .ds-foco-cartao, .ds-lado.ds-on > .ds-real, .ds-roleta-janela .ds-foco-eq, .ds-final { animation: none; } }

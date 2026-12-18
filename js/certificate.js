@@ -110,29 +110,31 @@
     return d && m && y ? d + '/' + m + '/' + y : String(iso);
   }
 
+  // Primeira letra minúscula para o meio da frase, menos em sigla ("MVP da partida" fica como está).
   function lowerFirst(v) {
     const s = String(v || '').trim();
-    return s ? s.charAt(0).toLowerCase() + s.slice(1) : s;
+    if (!s || /^[A-ZÀ-Ý]{2}/.test(s)) return s;
+    return s.charAt(0).toLowerCase() + s.slice(1);
   }
 
   // "da equipe", "do time", "da dupla"; em esportes individuais, nada.
   function teamPhrase(sport, teamName) {
     if (!teamName || sport.teamLabel === 'Atleta') return '';
     const label = String(sport.teamLabel || 'Equipe').toLowerCase();
-    const article = label === 'time' ? 'do' : 'da';
-    return ' ' + article + ' ' + label + ' ' + teamName;
+    return ' ' + Rules.teamArticles(label).do + ' ' + label + ' ' + teamName;
   }
 
   // ", atuando pela equipe X" / ", atuando pelo time X"; em esportes individuais, nada.
   function byTeam(sport, teamName) {
     if (!teamName || sport.teamLabel === 'Atleta') return '';
     const label = String(sport.teamLabel || 'Equipe').toLowerCase();
-    return ', atuando ' + (label === 'time' ? 'pelo' : 'pela') + ' ' + label + ' ' + teamName;
+    return ', atuando ' + Rules.teamArticles(label).pelo + ' ' + label + ' ' + teamName;
   }
 
   function teamSubject(sport, teamName) {
     const label = String(sport.teamLabel || 'Equipe').toLowerCase();
-    return (label === 'time' ? 'O time ' : 'A ' + label + ' ') + teamName;
+    const o = Rules.teamArticles(label).o;
+    return o.toUpperCase() + ' ' + label + ' ' + teamName;
   }
 
   function when(t) {

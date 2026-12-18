@@ -132,6 +132,8 @@
     share: () => TournamentViews.share(),
     reportPdf: () => TournamentViews.reportPdf(),
     reportShare: () => TournamentViews.reportShare(),
+    schedulePdf: () => TournamentViews.schedulePdf(),
+    scheduleShare: () => TournamentViews.scheduleShare(),
     flyerPdf: () => TournamentViews.flyerPdf(),
     flyerShare: () => TournamentViews.flyerShare(),
     makePublic: () => TournamentViews.makePublic(),

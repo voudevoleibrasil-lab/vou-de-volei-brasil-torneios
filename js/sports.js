@@ -370,6 +370,18 @@
     return Object.assign({}, sport, { kind, teamLabel, roster, formation: f, teamSize: size });
   }
 
+  // Artigos que concordam com o nome do participante: "do time", "pelo quarteto", "da equipe", "pela dupla".
+  const MASCULINOS = ['time', 'trio', 'quarteto', 'sexteto', 'atleta'];
+  function teamArticles(label) {
+    const m = MASCULINOS.indexOf(String(label || '').toLowerCase()) >= 0;
+    return m ? { o: 'o', do: 'do', pelo: 'pelo', dele: 'dele' } : { o: 'a', do: 'da', pelo: 'pela', dele: 'dela' };
+  }
+
+  // Minúsculas para usar no meio da frase, sem estragar siglas: "MVP da partida" continua "MVP da partida".
+  function softLower(text) {
+    return String(text || '').replace(/\S+/g, (w) => (/^[A-ZÀ-Ý]{2,}$/.test(w) ? w : w.toLowerCase()));
+  }
+
   function mvpLabel(sport) {
     return sport.mvpLabel || 'Craque da partida';
   }
@@ -382,7 +394,7 @@
     return list;
   }
 
-  const api = { SPORTS, FORMATS, CATEGORIES, GENDERS, AGE_GROUPS, categoryLabel, categoryOf, ageInYear, fitsAgeGroup, COMMON_AWARDS, getSport, formationOf, forTournament, mvpLabel, displayStats };
+  const api = { SPORTS, FORMATS, CATEGORIES, GENDERS, AGE_GROUPS, categoryLabel, categoryOf, ageInYear, fitsAgeGroup, COMMON_AWARDS, getSport, formationOf, forTournament, mvpLabel, displayStats, teamArticles, softLower };
   root.SportsRules = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

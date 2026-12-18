@@ -524,7 +524,7 @@
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(7.5);
       doc.setTextColor.apply(doc, COLOR.muted);
-      w.text(pdfText(model.title) + ' · gerado em ' + model.generatedAt + ' pelo app ' + APP_NAME, PAGE.margin, y);
+      w.text(pdfText(model.title) + ' · ' + (model.footerNote || 'gerado em ' + model.generatedAt + ' pelo app ' + APP_NAME), PAGE.margin, y);
       w.text('Página ' + i + ' de ' + total, w.width - PAGE.margin, y, { align: 'right' });
       w.text(RIGHTS, PAGE.margin, y + 4);
     }
@@ -614,8 +614,133 @@
     return { doc, model };
   }
 
+  // ------------------------------------------------------------------ tabela de jogos (para compartilhar)
+
+  // "18/12/2026 às 19h45", no horário do aparelho.
+  function fmtStamp(iso) {
+    const d = iso ? new Date(iso) : null;
+    return d && !isNaN(d.getTime()) ? fmtDateTime(d) : '';
+  }
+
+  /*
+   * Dados da tabela de jogos: grupos, jogos de cada rodada (placar, data, hora e quadra) e a classificação.
+   * Só o que já é público na página do evento: sem atletas, documentos, fotos, contatos nem valores.
+   */
+  function buildSchedule(t, now) {
+    const full = build(t, now);
+    const updatedAt = fmtStamp(E.tableUpdatedAt(t));
+    return {
+      fileName: 'tabela-de-jogos-' + slug(t.name) + '.pdf',
+      title: full.title,
+      generatedAt: full.generatedAt,
+      updatedAt,
+      footerNote: 'tabela atualizada em ' + (updatedAt || full.generatedAt),
+      meta: full.meta.filter((x) => ['Esporte', 'Formato', 'Categoria', 'Data', 'Local'].indexOf(x[0]) >= 0),
+      progress: full.progress,
+      groups: (t.groups || []).map((g) => [g.name, (g.teamIds || []).map((id) => teamName(t, id)).join('\n')]),
+      matches: full.matches.map((s) => ({ title: s.title, head: s.head.slice(0, 5), body: s.body.map((row) => row.slice(0, 5)) })),
+      standings: full.progress.done ? full.standings : []
+    };
+  }
+
+  function drawScheduleCover(w, model, images) {
+    const { doc } = w;
+    doc.setFillColor.apply(doc, COLOR.navy);
+    doc.rect(0, 0, w.width, 38, 'F');
+    doc.setFillColor.apply(doc, COLOR.sun);
+    doc.rect(0, 38, w.width, 1.6, 'F');
+    let x = PAGE.margin;
+    [images.event || images.app].filter(Boolean).forEach((img) => {
+      doc.setFillColor.apply(doc, COLOR.white);
+      doc.roundedRect(x, 7, 24, 24, 3, 3, 'F');
+      try { doc.addImage(img.data, img.format, x + 1.5, 8.5, 21, 21); } catch (e) { /* imagem inválida: segue sem ela */ }
+      x += 28;
+    });
+    doc.setTextColor.apply(doc, COLOR.sun);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    w.text('TABELA DE JOGOS', x + 2, 13);
+    doc.setTextColor.apply(doc, COLOR.white);
+    doc.setFontSize(16);
+    const titleLines = doc.splitTextToSize(pdfText(model.title), w.width - x - PAGE.margin - 2).slice(0, 2);
+    doc.text(titleLines, x + 2, 21);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    w.text(APP_NAME, x + 2, 21 + titleLines.length * 6.5);
+
+    // Aviso da atualização, bem visível.
+    w.y = 45;
+    doc.setFillColor.apply(doc, COLOR.sunLight);
+    doc.setDrawColor.apply(doc, COLOR.sun);
+    doc.setLineWidth(0.4);
+    doc.roundedRect(PAGE.margin, w.y, w.inner, 13, 2, 2, 'FD');
+    doc.setTextColor.apply(doc, COLOR.navy);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    w.text('Tabela atualizada em ' + (model.updatedAt || model.generatedAt), PAGE.margin + 4, w.y + 5.4);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor.apply(doc, COLOR.ink);
+    w.text('Placares, horários e quadras podem mudar. Confira sempre a versão mais nova na página do evento.', PAGE.margin + 4, w.y + 10);
+    w.y += 20;
+
+    doc.setFontSize(9);
+    const col = w.inner / 2;
+    model.meta.forEach((item, i) => {
+      const cx = PAGE.margin + (i % 2) * col;
+      const cy = w.y + Math.floor(i / 2) * 6;
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor.apply(doc, COLOR.muted);
+      w.text(item[0] + ':', cx, cy);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor.apply(doc, COLOR.ink);
+      doc.text(doc.splitTextToSize(pdfText(item[1]), col - 28)[0] || '', cx + 25, cy);
+    });
+    w.y += Math.ceil(model.meta.length / 2) * 6 + 2;
+  }
+
+  /*
+   * PDF da tabela de jogos, para compartilhar com as equipes depois do sorteio.
+   * Sai sempre com a data e a hora da última atualização da tabela.
+   */
+  async function createSchedulePdf(t, options) {
+    const o = options || {};
+    const lib = await ensureLibs();
+    const model = buildSchedule(t, o.now);
+    const images = o.images || {
+      app: await imageData(api.LOGO, 300),
+      event: t.logo && t.logo.url && typeof Media !== 'undefined' ? await imageData(Media.imageSrc(t.logo.url, 300), 300) : null
+    };
+    const doc = new lib.jsPDF({ unit: 'mm', format: 'a4', compress: o.compress !== false });
+    doc.setProperties({ title: pdfText(model.title) + ' – tabela de jogos', subject: 'Tabela de jogos', author: 'Antero Consultoria e Registro de Marcas', creator: APP_NAME, keywords: 'tabela, jogos, sorteio' });
+    const w = createWriter(doc);
+    drawScheduleCover(w, model, images);
+
+    if (model.groups.length) {
+      w.section('Grupos', '', w.estimate(model.groups));
+      w.table(['Grupo', 'Equipes'], model.groups, { keep: true, columnStyles: { 0: { halign: 'center', cellWidth: 30, fontStyle: 'bold' } } });
+    }
+    if (model.matches.length) {
+      w.section('Jogos', model.progress.total ? model.progress.done + ' de ' + model.progress.total + ' jogos encerrados.' : '', w.estimate(model.matches[0].body.slice(0, 3)) + 6);
+      model.matches.forEach((s) => {
+        w.subTitle(s.title, w.estimate(s.body.slice(0, 4), 4.6));
+        w.table(s.head, s.body, { styles: { fontSize: 8.5, cellPadding: 1.5, textColor: COLOR.ink, lineColor: COLOR.line, lineWidth: 0.15, valign: 'middle' },
+          columnStyles: { 0: { halign: 'center', cellWidth: 18 }, 1: { cellWidth: 62 }, 2: { halign: 'center', cellWidth: 20, fontStyle: 'bold' } } });
+      });
+    }
+    if (model.standings.length) {
+      w.section(model.standings.length > 1 ? 'Classificação dos grupos' : 'Classificação', 'P: pontos · J: jogos · V: vitórias · E: empates · D: derrotas.', w.estimate(model.standings[0].body) + 6);
+      model.standings.forEach((s) => {
+        if (model.standings.length > 1) w.subTitle(s.title, w.estimate(s.body));
+        w.table(s.head, s.body, { keep: true, styles: { fontSize: 8, halign: 'center', cellPadding: 1.4, textColor: COLOR.ink, lineColor: COLOR.line, lineWidth: 0.15 }, columnStyles: { 1: { halign: 'left', cellWidth: 48 } } });
+      });
+    }
+    drawFooters(w, model);
+    return { doc, model };
+  }
+
   // Também usados pelos certificados (js/certificate.js).
-  const api = { build, createPdf, ensureLibs, imageData, fitImage, withOpacity, siteAddress, pdfText, slug, fmtDate, COLOR, APP_NAME, RIGHTS, LOGO: 'assets/img/logo-square.jpg' };
+  const api = { build, createPdf, buildSchedule, createSchedulePdf, fmtStamp, ensureLibs, imageData, fitImage, withOpacity, siteAddress, pdfText, slug, fmtDate, COLOR, APP_NAME, RIGHTS, LOGO: 'assets/img/logo-square.jpg' };
   root.TournamentReport = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
